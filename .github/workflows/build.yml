@@ -117,7 +117,16 @@ jobs:
       - run: flutter build macos --release $DEFINES
       - run: cd build/macos/Build/Products/Release && ditto -c -k --keepParent 1More.app ../../../../../1More-macos.zip
       - run: flutter build ios --release --no-codesign $DEFINES
+      # Unsigned .ipa: a sideloading tool signs it with the user's own Apple ID.
+      - run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry 1More-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: 1More-macos
           path: 1More-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 1More-ios-unsigned
+          path: 1More-ios-unsigned.ipa
