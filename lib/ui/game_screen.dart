@@ -592,15 +592,15 @@ class _GameScreenState extends State<GameScreen> {
             )
           : (bust ? BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0x33E5173F)) : null),
       decoration: BoxDecoration(
-        color: isTurn ? Color.lerp(const Color(0xFF0A0604), col, 0.22)!.withValues(alpha: 0.88) : const Color(0xA30A0604),
+        // See-through plates so the felt shows; the cards stay fully opaque.
+        color: isTurn ? Color.lerp(const Color(0xFF0A0604), col, 0.25)!.withValues(alpha: 0.6) : const Color(0x4D0A0604),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: frozen ? C.ice : (bust ? C.red : (isTurn ? col : Colors.white.withValues(alpha: 0.14))),
+          color: frozen ? C.ice : (bust ? C.red : (isTurn ? col : Colors.white.withValues(alpha: 0.22))),
           width: isTurn || frozen || bust ? 2.5 : 1,
         ),
         boxShadow: [
           if (isTurn) BoxShadow(color: col.withValues(alpha: 0.5), blurRadius: 18, spreadRadius: 1),
-          const BoxShadow(color: Color(0x73000000), blurRadius: 10, offset: Offset(0, 4)),
         ],
       ),
       child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
