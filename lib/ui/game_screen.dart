@@ -570,7 +570,7 @@ class _GameScreenState extends State<GameScreen> {
     final isTurn = s.pending?.player == i && (s.phase == 'deal' || s.phase == 'play');
     final frozen = h.status == PStatus.frozen;
     final bust = h.status == PStatus.bust;
-    final av = (box.height * (big ? 0.32 : 0.3)).clamp(24.0, 46.0).toDouble();
+    final av = (box.height * (big ? 0.24 : 0.3)).clamp(24.0, 46.0).toDouble();
     final tags = <Widget>[
       if (h.status == PStatus.stayed) seatTag('STAYED', C.stock),
       if (frozen) seatTag('FROZEN', C.ice),
@@ -639,7 +639,7 @@ class _GameScreenState extends State<GameScreen> {
             RoundChip(value: v, size: av * 0.92),
           ]),
           const SizedBox(height: 3),
-          Expanded(child: HandFan(hand: h, lastId: s.lastCardId, toDeck: toDeck, maxCard: big ? 74 : 56)),
+          Expanded(child: HandFan(hand: h, lastId: s.lastCardId, toDeck: toDeck, maxCard: big ? 96 : 56)),
           if (tags.isNotEmpty)
             SizedBox(
               height: 15,

@@ -53,8 +53,13 @@ List<Offset> seatSpots(int n, int bottom, bool portrait) {
 /// Size of a seat's plate on a table of [table] size.
 Size seatSize(Size table, int n, bool portrait, bool me) {
   if (portrait) {
-    final h = table.height * (n >= 6 ? 0.19 : 0.2);
     final w = table.width * (me ? 0.92 : (n == 2 ? 0.6 : 0.4));
+    if (me) {
+      // Your own seat is as tall as it can be without touching the lowest side seats.
+      final h = table.height * (n <= 6 ? 0.28 : (n == 7 ? 0.24 : 0.2));
+      return Size(w, h.clamp(84.0, 260.0).toDouble());
+    }
+    final h = table.height * (n >= 6 ? 0.19 : 0.2);
     return Size(w, h.clamp(84.0, 200.0).toDouble());
   }
   final w = (table.width * (n <= 4 ? 0.28 : 0.21)).clamp(150.0, 320.0).toDouble();
