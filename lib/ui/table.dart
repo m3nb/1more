@@ -19,13 +19,14 @@ const _portraitSlots = <int, List<Offset>>{
   3: [Offset(0.2, 0.42), Offset(0.5, 0.1), Offset(0.8, 0.42)],
   4: [Offset(0.2, 0.48), Offset(0.25, 0.11), Offset(0.75, 0.11), Offset(0.8, 0.48)],
   5: [Offset(0.2, 0.6), Offset(0.2, 0.35), Offset(0.5, 0.1), Offset(0.8, 0.35), Offset(0.8, 0.6)],
+  // 7 and 8 players: side seats packed upward so your own seat keeps 28% of the height.
   6: [
-    Offset(0.2, 0.66), Offset(0.2, 0.4), Offset(0.25, 0.12), //
-    Offset(0.75, 0.12), Offset(0.8, 0.4), Offset(0.8, 0.66),
+    Offset(0.2, 0.62), Offset(0.2, 0.39), Offset(0.25, 0.12), //
+    Offset(0.75, 0.12), Offset(0.8, 0.39), Offset(0.8, 0.62),
   ],
   7: [
-    Offset(0.2, 0.7), Offset(0.2, 0.5), Offset(0.2, 0.3), Offset(0.5, 0.1), //
-    Offset(0.8, 0.3), Offset(0.8, 0.5), Offset(0.8, 0.7),
+    Offset(0.2, 0.625), Offset(0.2, 0.445), Offset(0.2, 0.265), Offset(0.5, 0.085), //
+    Offset(0.8, 0.265), Offset(0.8, 0.445), Offset(0.8, 0.625),
   ],
 };
 
@@ -55,11 +56,11 @@ Size seatSize(Size table, int n, bool portrait, bool me) {
   if (portrait) {
     final w = table.width * (me ? 0.92 : (n == 2 ? 0.6 : 0.4));
     if (me) {
-      // Your own seat is as tall as it can be without touching the lowest side seats.
-      final h = table.height * (n <= 6 ? 0.28 : (n == 7 ? 0.24 : 0.2));
+      // Your own seat stays big at every table size; the side seats make room.
+      final h = table.height * 0.28;
       return Size(w, h.clamp(84.0, 260.0).toDouble());
     }
-    final h = table.height * (n >= 6 ? 0.19 : 0.2);
+    final h = table.height * (n >= 8 ? 0.17 : (n >= 6 ? 0.19 : 0.2));
     return Size(w, h.clamp(84.0, 200.0).toDouble());
   }
   final w = (table.width * (n <= 4 ? 0.28 : 0.21)).clamp(150.0, 320.0).toDouble();
