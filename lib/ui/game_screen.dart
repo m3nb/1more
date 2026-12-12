@@ -151,8 +151,11 @@ class _GameScreenState extends State<GameScreen> {
   void initState() {
     super.initState();
     ctl.addListener(_onState);
+    // Redraw once a second only while a turn timer is counting down, or while
+    // the host may need the "not responding?" button. Otherwise leave the
+    // table alone so animations are not interrupted by a full rebuild.
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (mounted && (ctl.secondsLeft != null || ctl.canTakeOverSeats)) setState(() {});
     });
   }
 
@@ -527,13 +530,13 @@ class _GameScreenState extends State<GameScreen> {
                   horizontal: w * (portrait ? 0.07 : 0.06),
                   vertical: h * (portrait ? 0.06 : 0.09),
                 ),
-                child: const PokerTable(),
+                child: const RepaintBoundary(child: PokerTable()),
               ),
             ),
             Positioned(
               left: deck.dx - (deckW + 8) / 2,
               top: deck.dy - (deckW * 1.4 + 8) / 2,
-              child: DeckPile(count: s.deck.length, width: deckW),
+              child: RepaintBoundary(child: DeckPile(count: s.deck.length, width: deckW)),
             ),
             for (var i = 0; i < n; i++) _placeSeat(s, i, Size(w, h), spots[i], portrait, i == bottom, deck),
           ]);
@@ -553,7 +556,7 @@ class _GameScreenState extends State<GameScreen> {
       top: top,
       width: box.width,
       height: box.height,
-      child: _seat(s, i, box, deck - handCentre, big),
+      child: RepaintBoundary(child: _seat(s, i, box, deck - handCentre, big)),
     );
   }
 

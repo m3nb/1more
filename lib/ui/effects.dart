@@ -91,9 +91,11 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  // Its own layer, so the glow repaints alone instead of the whole table.
+  Widget build(BuildContext context) => RepaintBoundary(
+          child: AnimatedBuilder(
         animation: _c,
-        child: widget.child,
+        child: RepaintBoundary(child: widget.child),
         builder: (context, child) => DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.radius),
@@ -107,7 +109,7 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
           ),
           child: child,
         ),
-      );
+      ));
 }
 
 /// The HIT button: glowing, and it never quite sits still.
@@ -130,7 +132,8 @@ class _HitButtonState extends State<HitButton> with SingleTickerProviderStateMix
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) => RepaintBoundary(
+          child: AnimatedBuilder(
         animation: _c,
         builder: (context, child) {
           final t = _c.value;
@@ -171,7 +174,7 @@ class _HitButtonState extends State<HitButton> with SingleTickerProviderStateMix
           },
           child: const Text('HIT'),
         ),
-      );
+      ));
 }
 
 /// The glow behind the table, in the colours the player picked.

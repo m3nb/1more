@@ -148,7 +148,7 @@ class _FeltPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rnd = Random(7);
-    final n = (size.width * size.height / 70).clamp(0, 12000).toInt();
+    final n = (size.width * size.height / 110).clamp(0, 5000).toInt();
     final light = <Offset>[], dark = <Offset>[];
     for (var i = 0; i < n; i++) {
       final o = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
@@ -344,7 +344,8 @@ class HandFan extends StatelessWidget {
 
   Widget _card(GameCard c, double cw, bool grey, bool dup, Offset from) {
     final v = CardView(c, width: cw, duplicate: dup, fresh: c.id == lastId, flyFrom: from);
-    return grey ? ColorFiltered(colorFilter: _grey, child: v) : v;
+    // Each card on its own layer: a flying card does not repaint the rest.
+    return RepaintBoundary(child: grey ? ColorFiltered(colorFilter: _grey, child: v) : v);
   }
 }
 
