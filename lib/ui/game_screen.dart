@@ -11,6 +11,7 @@ import '../profile.dart';
 import 'card_view.dart';
 import 'effects.dart';
 import 'scoreboard.dart';
+import 'table.dart';
 import 'theme.dart';
 
 String typeLabel(String t) {
@@ -39,19 +40,7 @@ class _FlipIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final back = Container(
-      width: width,
-      height: width * 1.4,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(width * 0.16),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [C.saffron, Color(0xFFD9962A)],
-        ),
-        border: Border.all(color: C.stock, width: 4),
-      ),
-    );
+    final back = CardBack(width: width);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
       duration: const Duration(milliseconds: 620),
@@ -364,7 +353,21 @@ class _GameScreenState extends State<GameScreen> {
     }
     final second = d == null ? _flashCard2 : null;
     return Stack(children: [
-      Positioned.fill(child: ColoredBox(color: _revealBg[kind] ?? const Color(0xEB14060A))),
+      Positioned.fill(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              radius: 0.95,
+              colors: [
+                (_revealBg[kind] ?? const Color(0xEB14060A)).withValues(alpha: 0.72),
+                _revealBg[kind] ?? const Color(0xEB14060A),
+                const Color(0xF5000000),
+              ],
+              stops: const [0, 0.55, 1],
+            ),
+          ),
+        ),
+      ),
       if (kind == 'freeze') const Positioned.fill(child: Particles(color: Colors.white)),
       if (kind == 'x2') const Positioned.fill(child: Particles(color: Color(0xFFFF8A1F), up: true)),
       Positioned.fill(
@@ -504,109 +507,59 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  // ---------------- table: every player on one screen ----------------
+  // ---------------- the table: seats round a felt top ----------------
 
   Widget _table(GameState s) {
-    return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth >= 900) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: LayoutBuilder(builder: (c, b) => _seatGrid(s, b.maxWidth, b.maxHeight))),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 300,
-              child: SingleChildScrollView(
-                child: Column(children: [_deckPanel(s), const SizedBox(height: 12), _logPanel(s, true)]),
+    return Column(children: [
+      Expanded(
+        child: LayoutBuilder(builder: (context, box) {
+          final w = box.maxWidth, h = box.maxHeight;
+          final portrait = w < h;
+          final n = s.players.length;
+          final bottom = _mySeat(s) ?? 0;
+          final spots = seatSpots(n, bottom, portrait);
+          final deckW = (min(w, h) * 0.11).clamp(34.0, 58.0).toDouble();
+          final deck = Offset(w * 0.5, h * (portrait ? 0.5 : 0.46));
+          return Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: w * (portrait ? 0.07 : 0.06),
+                  vertical: h * (portrait ? 0.06 : 0.09),
+                ),
+                child: const PokerTable(),
               ),
             ),
-          ]),
-        );
-      }
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Column(children: [
-          Expanded(child: LayoutBuilder(builder: (c, b) => _seatGrid(s, b.maxWidth, b.maxHeight))),
-          _ticker(s),
-        ]),
-      );
-    });
+            Positioned(
+              left: deck.dx - (deckW + 8) / 2,
+              top: deck.dy - (deckW * 1.4 + 8) / 2,
+              child: DeckPile(count: s.deck.length, width: deckW),
+            ),
+            for (var i = 0; i < n; i++) _placeSeat(s, i, Size(w, h), spots[i], portrait, i == bottom, deck),
+          ]);
+        }),
+      ),
+      _ticker(s),
+    ]);
   }
 
-  Widget _seatGrid(GameState s, double w, double h) {
-    const gap = 8.0;
-    final n = s.players.length;
-    int cols;
-    if (w < 560) {
-      cols = n <= 3 ? 1 : 2;
-    } else {
-      cols = n <= 4 ? min(n, 2) : (n <= 6 ? 3 : 4);
-    }
-    final rows = (n / cols).ceil();
-    var cellH = (h - gap * (rows - 1)) / rows;
-    final scroll = cellH < 92;
-    cellH = cellH.clamp(92.0, 230.0).toDouble();
-    final col = Column(mainAxisSize: MainAxisSize.min, children: [
-      for (var r = 0; r < rows; r++)
-        Padding(
-          padding: EdgeInsets.only(bottom: r == rows - 1 ? 0 : gap),
-          child: SizedBox(
-            height: cellH,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var c = 0; c < cols; c++) ...[
-                if (c > 0) const SizedBox(width: gap),
-                Expanded(child: r * cols + c < n ? _seat(s, r * cols + c) : const SizedBox()),
-              ],
-            ]),
-          ),
-        ),
-    ]);
-    return scroll ? SingleChildScrollView(child: col) : Align(alignment: Alignment.topCenter, child: col);
+  Widget _placeSeat(GameState s, int i, Size t, Offset spot, bool portrait, bool big, Offset deck) {
+    final box = seatSize(t, s.players.length, portrait, big);
+    final left = (spot.dx * t.width - box.width / 2).clamp(0.0, max(0.0, t.width - box.width)).toDouble();
+    final top = (spot.dy * t.height - box.height / 2).clamp(0.0, max(0.0, t.height - box.height)).toDouble();
+    final handCentre = Offset(left + box.width / 2, top + box.height * 0.62);
+    return Positioned(
+      left: left,
+      top: top,
+      width: box.width,
+      height: box.height,
+      child: _seat(s, i, box, deck - handCentre, big),
+    );
   }
 
   bool _isMine(Player p) => widget.myClientId != null && p.clientId == widget.myClientId;
 
-  Widget _pill(String t, Color bg) => Container(
-        margin: const EdgeInsets.only(right: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-        child: Text(t, style: const TextStyle(color: C.stockInk, fontSize: 10, fontWeight: FontWeight.w800)),
-      );
-
-  /// Cards sized so the whole hand fits the space it is given.
-  Widget _hand(GameState s, RoundHand h) {
-    final nums = [...h.nums]..sort((a, b) => a.v - b.v);
-    final cards = [...nums, ...h.mods, ...h.acts];
-    final count = cards.length + (h.bust != null ? 1 : 0);
-    if (count == 0) {
-      return const Align(
-        alignment: Alignment.centerLeft,
-        child: Text('No cards yet', style: TextStyle(color: C.inkSoft, fontSize: 12)),
-      );
-    }
-    return LayoutBuilder(builder: (context, box) {
-      const gap = 4.0;
-      var cw = 12.0;
-      for (var tryW = 46.0; tryW >= 12; tryW -= 2) {
-        final perRow = ((box.maxWidth + gap) / (tryW + gap)).floor();
-        if (perRow < 1) continue;
-        final rows = (count / perRow).ceil();
-        if (rows * tryW * 1.4 + (rows - 1) * gap <= box.maxHeight) {
-          cw = tryW;
-          break;
-        }
-      }
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: Wrap(spacing: gap, runSpacing: gap, children: [
-          for (final c in cards) CardView(c, width: cw, fresh: c.id == s.lastCardId),
-          if (h.bust != null) CardView(h.bust!, width: cw, duplicate: true, fresh: h.bust!.id == s.lastCardId),
-        ]),
-      );
-    });
-  }
-
-  Widget _seat(GameState s, int i) {
+  Widget _seat(GameState s, int i, Size box, Offset toDeck, bool big) {
     final p = s.players[i];
     final h = p.hand;
     final col = playerColor(i);
@@ -614,193 +567,190 @@ class _GameScreenState extends State<GameScreen> {
     final isTurn = s.pending?.player == i && (s.phase == 'deal' || s.phase == 'play');
     final frozen = h.status == PStatus.frozen;
     final bust = h.status == PStatus.bust;
+    final av = (box.height * (big ? 0.32 : 0.3)).clamp(24.0, 46.0).toDouble();
+    final tags = <Widget>[
+      if (h.status == PStatus.stayed) seatTag('STAYED', C.stock),
+      if (frozen) seatTag('FROZEN', C.ice),
+      if (h.neg) seatTag('NEG', C.plum),
+      if (h.sc > 0) seatTag('2ND', C.mint),
+      if (h.nums.length >= 7 && !bust) seatTag('+15', C.mint),
+    ];
+    final float = _float[i];
+    final emote = ctl.emoteFor(p);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOut,
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+      padding: const EdgeInsets.fromLTRB(7, 5, 7, 4),
       foregroundDecoration: frozen
           ? BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0x667FDBFF), Color(0x26FFFFFF), Color(0x737FDBFF)],
               ),
             )
-          : (bust ? BoxDecoration(borderRadius: BorderRadius.circular(12), color: const Color(0x40E5173F)) : null),
+          : (bust ? BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0x33E5173F)) : null),
       decoration: BoxDecoration(
-        color: isTurn ? col.withValues(alpha: 0.22) : Colors.black.withValues(alpha: 0.34),
-        borderRadius: BorderRadius.circular(12),
+        color: isTurn ? Color.lerp(const Color(0xFF0A0604), col, 0.22)!.withValues(alpha: 0.88) : const Color(0xA30A0604),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: frozen ? C.ice : (bust ? C.red : (isTurn ? col : col.withValues(alpha: 0.5))),
-          width: isTurn || frozen || bust ? 3 : 1.5,
+          color: frozen ? C.ice : (bust ? C.red : (isTurn ? col : Colors.white.withValues(alpha: 0.14))),
+          width: isTurn || frozen || bust ? 2.5 : 1,
         ),
+        boxShadow: [
+          if (isTurn) BoxShadow(color: col.withValues(alpha: 0.5), blurRadius: 18, spreadRadius: 1),
+          const BoxShadow(color: Color(0x73000000), blurRadius: 10, offset: Offset(0, 4)),
+        ],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(width: 10, height: 10, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              p.name + (_isMine(p) ? ' (you)' : ''),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: col, fontWeight: FontWeight.w800, fontSize: 15),
+      child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+        Column(children: [
+          Row(children: [
+            SeatAvatar(
+              name: p.name,
+              color: col,
+              size: av,
+              active: isTurn,
+              cpu: p.isCpu,
+              seconds: isTurn ? ctl.secondsLeft : null,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  Flexible(
+                    child: Text(
+                      p.name + (_isMine(p) ? ' (you)' : ''),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: col, fontWeight: FontWeight.w800, fontSize: big ? 15 : 13, height: 1.15),
+                    ),
+                  ),
+                  if (leaders(s).contains(i))
+                    const Padding(padding: EdgeInsets.only(left: 4), child: Crown(size: 14)),
+                ]),
+                Text('${p.total}',
+                    style: TextStyle(fontSize: big ? 18 : 15, fontWeight: FontWeight.w900, height: 1.15)),
+              ]),
+            ),
+            RoundChip(value: v, size: av * 0.92),
+          ]),
+          const SizedBox(height: 3),
+          Expanded(child: HandFan(hand: h, lastId: s.lastCardId, toDeck: toDeck, maxCard: big ? 74 : 56)),
+          if (tags.isNotEmpty)
+            SizedBox(
+              height: 15,
+              child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: tags)),
+            ),
+        ]),
+        if (frozen)
+          Center(
+            child: Icon(Icons.ac_unit,
+                color: Colors.white, size: av * 1.1, shadows: const [Shadow(color: C.ice, blurRadius: 14)]),
+          ),
+        if (bust)
+          Center(
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey('bust$i-${s.round}'),
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 360),
+              curve: Curves.easeOutBack,
+              builder: (context, t, child) => Opacity(
+                opacity: t.clamp(0.0, 1.0),
+                child: Transform.scale(scale: 2.2 - 1.2 * t, child: child),
+              ),
+              child: Transform.rotate(
+                angle: -0.22,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0x8C000000),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: C.red, width: 3),
+                  ),
+                  child: Text('BUST',
+                      style: TextStyle(
+                          color: C.coral, fontSize: big ? 26 : 20, fontWeight: FontWeight.w900, letterSpacing: 3)),
+                ),
+              ),
             ),
           ),
-          if (leaders(s).contains(i)) const Padding(padding: EdgeInsets.only(right: 5), child: Crown(size: 16)),
-          Text('${p.total}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, height: 1)),
-        ]),
-        const SizedBox(height: 4),
-        Expanded(
-          child: Stack(children: [
-            Positioned.fill(child: _hand(s, h)),
-            if (_float[i] != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: IgnorePointer(
-                  child: TweenAnimationBuilder<double>(
-                    key: ValueKey(_float[i]![1]),
-                    tween: Tween(begin: 0.0, end: 1.0),
-                    duration: const Duration(milliseconds: 1300),
-                    builder: (context, t, _) => Opacity(
-                      opacity: t < 0.65 ? 1.0 : ((1 - t) / 0.35).clamp(0.0, 1.0),
-                      child: Transform.translate(
-                        offset: Offset(0, 10 - 22 * t),
-                        child: Text(
-                          _float[i]![0] > 0 ? '+${_float[i]![0]}' : '${_float[i]![0]}',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: _float[i]![0] > 0 ? C.mint : C.coral,
-                            shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
-                          ),
-                        ),
+        if (float != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: box.height * 0.3,
+            child: IgnorePointer(
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(float[1]),
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: const Duration(milliseconds: 1300),
+                builder: (context, t, _) => Opacity(
+                  opacity: t < 0.65 ? 1.0 : ((1 - t) / 0.35).clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(0, 10 - 26 * t),
+                    child: Text(
+                      float[0] > 0 ? '+${float[0]}' : '${float[0]}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: big ? 26 : 22,
+                        fontWeight: FontWeight.w900,
+                        color: float[0] > 0 ? C.mint : C.coral,
+                        shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
                       ),
                     ),
                   ),
                 ),
               ),
-            if (ctl.emoteFor(p) != null)
-              Positioned(
-                right: 0,
-                top: 0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                  child: Text(ctl.emoteFor(p)!,
-                      style: const TextStyle(color: C.stockInk, fontSize: 15, fontWeight: FontWeight.w800)),
-                ),
-              ),
-            if (frozen)
-              const Positioned(
-                right: 0,
-                top: 0,
-                bottom: 0,
-                child: Center(child: Icon(Icons.ac_unit, color: Colors.white, size: 38)),
-              ),
-            if (bust)
-              Positioned(
-                right: 0,
-                top: 0,
-                bottom: 0,
-                child: Center(
-                  child: Transform.rotate(
-                    angle: -0.2,
-                    child: const Text('BUST',
-                        style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2)),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-        const SizedBox(height: 4),
-        Row(children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                if (isTurn) _pill('TURN', col),
-                if (h.status == PStatus.stayed) _pill('STAYED', C.stock),
-                if (h.status == PStatus.bust) _pill('BUST', C.coral),
-                if (h.status == PStatus.frozen) _pill('FROZEN', C.ice),
-                if (h.neg) _pill('NEG', C.plum),
-                if (h.sc > 0) _pill('2ND', C.mint),
-                if (h.nums.length >= 7 && h.status != PStatus.bust) _pill('+15', C.mint),
-              ]),
             ),
           ),
-          Text('${h.nums.length}/7', style: const TextStyle(color: C.inkSoft, fontSize: 11)),
-          const SizedBox(width: 8),
-          Text(v > 0 ? '+$v' : '$v',
-              style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w900, height: 1, color: v < 0 ? C.plum : C.ink)),
-        ]),
+        if (emote != null)
+          Positioned(
+            left: av * 0.7,
+            top: -av * 0.55,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(12),
+                  topRight: Radius.circular(12),
+                  bottomRight: Radius.circular(12),
+                  bottomLeft: Radius.circular(3),
+                ),
+                boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 6, offset: Offset(0, 2))],
+              ),
+              child: Text(emote,
+                  style: const TextStyle(color: C.stockInk, fontSize: 15, fontWeight: FontWeight.w800)),
+            ),
+          ),
       ]),
     );
   }
 
-  /// Phones: one line with the deck count and the latest event.
-  Widget _ticker(GameState s) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-        child: Row(children: [
-          const Icon(Icons.style_outlined, size: 15, color: C.saffron),
-          const SizedBox(width: 4),
-          Text('${s.deck.length}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(s.log.isEmpty ? '' : s.log.first,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.inkSoft, fontSize: 13)),
+  /// The latest table event, like a dealer calling it out.
+  Widget _ticker(GameState s) {
+    final line = s.log.isEmpty ? '' : s.log.first;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 250),
+        child: Container(
+          key: ValueKey(line),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xB3000000),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: C.saffron.withValues(alpha: 0.25)),
           ),
-        ]),
-      );
-
-  Widget _deckPanel(GameState s) => Panel(
-        child: Row(children: [
-          Container(
-            width: 46,
-            height: 64,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(7),
-              gradient: const LinearGradient(colors: [C.saffron, Color(0xFFD9962A)]),
-              boxShadow: const [BoxShadow(color: Color(0xFFB07B20), offset: Offset(3, 3))],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${s.deck.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-              const Text('cards in deck', style: TextStyle(color: C.inkSoft, fontSize: 12)),
-              const SizedBox(height: 4),
-              Text('${s.discard.length} used, reshuffled when the deck runs out',
-                  style: const TextStyle(color: C.inkSoft, fontSize: 12)),
-            ]),
-          ),
-        ]),
-      );
-
-  Widget _logPanel(GameState s, bool wide) => Panel(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Label('Latest'),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: wide ? 360 : 180),
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (var k = 0; k < s.log.length && k < 40; k++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(s.log[k],
-                        style: TextStyle(fontSize: 13, color: k == 0 ? C.ink : C.inkSoft)),
-                  ),
-              ],
-            ),
-          ),
-        ]),
-      );
+          child: Text(line,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: C.ink, fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    );
+  }
 
   // ---------------- bottom: actions or results ----------------
 
