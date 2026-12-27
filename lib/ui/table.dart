@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../engine/model.dart';
 import '../profile.dart';
 import 'card_view.dart';
-import 'effects.dart';
 import 'theme.dart';
 
 // ---------------- where the seats go ----------------
@@ -129,13 +128,14 @@ class PokerTable extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Center(
+                    // Printed on the felt below the deck, so the pile never covers it.
+                    Align(
+                      alignment: const Alignment(0, 0.37),
                       child: Text('1More',
                           style: TextStyle(
                             fontSize: r * 0.3,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 2,
-                            color: Colors.white.withValues(alpha: 0.045),
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white.withValues(alpha: 0.07),
                           )),
                     ),
                   ]),
@@ -202,10 +202,9 @@ class DeckPile extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color(0xE6140A05),
               borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: C.saffron.withValues(alpha: 0.7)),
             ),
             child: Text('$count',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: C.saffron)),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.saffron, fontFeatures: figures)),
           ),
         ),
       ]),
@@ -215,7 +214,7 @@ class DeckPile extends StatelessWidget {
 
 // ---------------- a seat ----------------
 
-/// Round portrait with the player's colour; glows while it is their turn.
+/// Round portrait with the player's colour; gold ring while it is their turn.
 class SeatAvatar extends StatelessWidget {
   final String name;
   final Color color;
@@ -236,30 +235,23 @@ class SeatAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
-    Widget a = Container(
+    final a = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.lerp(color, Colors.white, 0.2)!, Color.lerp(color, Colors.black, 0.5)!],
-        ),
-        border: Border.all(color: active ? C.saffron : Colors.white.withValues(alpha: 0.85), width: size * 0.07),
-        boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 6, offset: Offset(0, 2))],
+        color: Color.lerp(color, Colors.black, 0.6),
+        border: Border.all(color: active ? C.saffron : color, width: size * 0.06),
       ),
       child: Text(initial,
           style: TextStyle(
             fontSize: size * 0.48,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
             color: Colors.white,
             height: 1,
-            shadows: const [Shadow(color: Color(0x80000000), blurRadius: 3)],
           )),
     );
-    if (active) a = Pulse(color: C.saffron, radius: size / 2, spread: size * 0.35, child: a);
     return SizedBox(
       width: size,
       height: size,
@@ -355,12 +347,12 @@ class HandFan extends StatelessWidget {
   }
 }
 
-/// Small rounded tag on a seat (STAYED, NEG, 2ND…).
+/// Small tag on a seat (Stayed, Neg, 2nd…).
 Widget seatTag(String t, Color bg) => Container(
       margin: const EdgeInsets.only(right: 4),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-      child: Text(t, style: const TextStyle(color: C.stockInk, fontSize: 9.5, fontWeight: FontWeight.w900)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      child: Text(t, style: const TextStyle(color: C.stockInk, fontSize: 11, height: 1.15, fontWeight: FontWeight.w600)),
     );
 
 /// This round's points, styled like a casino chip.

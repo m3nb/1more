@@ -396,7 +396,7 @@ class _GameScreenState extends State<GameScreen> {
                     ),
                   ],
                 ]),
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
                 Text(title,
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -404,9 +404,9 @@ class _GameScreenState extends State<GameScreen> {
                         fontSize: isDup || kind == 'x2' ? 42 : 34,
                         fontWeight: FontWeight.w900,
                         height: 1.1)),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(line,
-                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
                 if (d != null && _kindHelp[d.kind] != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -414,7 +414,7 @@ class _GameScreenState extends State<GameScreen> {
                         textAlign: TextAlign.center, style: const TextStyle(color: C.inkSoft, fontSize: 14)),
                   ),
                 if (d != null && mine) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   for (final k in d.candidates)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -422,8 +422,8 @@ class _GameScreenState extends State<GameScreen> {
                         style: FilledButton.styleFrom(
                           backgroundColor: playerColor(k),
                           foregroundColor: C.stockInk,
-                          minimumSize: const Size(double.infinity, 54),
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          minimumSize: const Size(double.infinity, 56),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         ),
                         onPressed: () => ctl.act(d.player, 'target', target: k),
                         child: Row(children: [
@@ -431,11 +431,11 @@ class _GameScreenState extends State<GameScreen> {
                             child: Text(
                               s.players[k].name + (k == d.player ? ' (you)' : ''),
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                             ),
                           ),
                           Text('${valueOf(s, k)} now · ${s.players[k].total} total',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                         ]),
                       ),
                     ),
@@ -458,7 +458,7 @@ class _GameScreenState extends State<GameScreen> {
       builder: (sheet) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
+          child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
             for (final e in [..._emotes, ..._phrases])
               OutlinedButton(
                 onPressed: () {
@@ -478,23 +478,23 @@ class _GameScreenState extends State<GameScreen> {
   Widget _topBar(GameState s) {
     Widget stat(String v, String l) => Row(crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic, children: [
-          Text(l, style: const TextStyle(fontSize: 10, color: C.inkSoft, letterSpacing: .6)),
+          Text(l, style: const TextStyle(fontSize: 12, color: C.inkSoft)),
           const SizedBox(width: 4),
-          Text(v, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          Text(v, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, fontFeatures: figures)),
         ]);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 2, 4, 2),
+      padding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
       child: Row(children: [
-        const Text('1More', style: TextStyle(color: C.saffron, fontSize: 22, fontWeight: FontWeight.w900)),
+        const Text('1More', style: TextStyle(color: C.saffron, fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(width: 12),
-        stat(s.maxRounds > 0 ? '${s.round}/${s.maxRounds}' : '${s.round}', 'ROUND'),
+        stat(s.maxRounds > 0 ? '${s.round}/${s.maxRounds}' : '${s.round}', 'Round'),
         if (s.maxRounds == 0) ...[
           const SizedBox(width: 12),
-          stat('${s.target}', 'TARGET'),
+          stat('${s.target}', 'Target'),
         ],
         if (ctl.roomCode != null) ...[
           const SizedBox(width: 12),
-          stat(ctl.roomCode!, 'ROOM'),
+          stat(ctl.roomCode!, 'Room'),
         ],
         const Spacer(),
         if (ctl.connectionNote != null)
@@ -572,10 +572,10 @@ class _GameScreenState extends State<GameScreen> {
     final bust = h.status == PStatus.bust;
     final av = (box.height * (big ? 0.24 : 0.3)).clamp(24.0, 46.0).toDouble();
     final tags = <Widget>[
-      if (h.status == PStatus.stayed) seatTag('STAYED', C.stock),
-      if (frozen) seatTag('FROZEN', C.ice),
-      if (h.neg) seatTag('NEG', C.plum),
-      if (h.sc > 0) seatTag('2ND', C.mint),
+      if (h.status == PStatus.stayed) seatTag('Stayed', C.stock),
+      if (frozen) seatTag('Frozen', C.ice),
+      if (h.neg) seatTag('Neg', C.plum),
+      if (h.sc > 0) seatTag('2nd', C.mint),
       if (h.nums.length >= 7 && !bust) seatTag('+15', C.mint),
     ];
     final float = _float[i];
@@ -583,28 +583,25 @@ class _GameScreenState extends State<GameScreen> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOut,
-      padding: const EdgeInsets.fromLTRB(7, 5, 7, 4),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
       foregroundDecoration: frozen
           ? BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0x667FDBFF), Color(0x26FFFFFF), Color(0x737FDBFF)],
               ),
             )
-          : (bust ? BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0x33E5173F)) : null),
+          : (bust ? BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0x33E5173F)) : null),
       decoration: BoxDecoration(
         // See-through plates so the felt shows; the cards stay fully opaque.
         color: isTurn ? Color.lerp(const Color(0xFF0A0604), col, 0.25)!.withValues(alpha: 0.6) : const Color(0x4D0A0604),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: frozen ? C.ice : (bust ? C.red : (isTurn ? col : Colors.white.withValues(alpha: 0.22))),
-          width: isTurn || frozen || bust ? 2.5 : 1,
+          color: frozen ? C.ice : (bust ? C.red : (isTurn ? col : C.line)),
+          width: isTurn || frozen || bust ? 2 : 1,
         ),
-        boxShadow: [
-          if (isTurn) BoxShadow(color: col.withValues(alpha: 0.5), blurRadius: 18, spreadRadius: 1),
-        ],
       ),
       child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
         Column(children: [
@@ -617,7 +614,7 @@ class _GameScreenState extends State<GameScreen> {
               cpu: p.isCpu,
               seconds: isTurn ? ctl.secondsLeft : null,
             ),
-            const SizedBox(width: 7),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Row(children: [
@@ -626,19 +623,19 @@ class _GameScreenState extends State<GameScreen> {
                       p.name + (_isMine(p) ? ' (you)' : ''),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: col, fontWeight: FontWeight.w800, fontSize: big ? 15 : 13, height: 1.15),
+                      style: TextStyle(color: col, fontWeight: FontWeight.w500, fontSize: big ? 15 : 13, height: 1.15),
                     ),
                   ),
                   if (leaders(s).contains(i))
                     const Padding(padding: EdgeInsets.only(left: 4), child: Crown(size: 14)),
                 ]),
                 Text('${p.total}',
-                    style: TextStyle(fontSize: big ? 18 : 15, fontWeight: FontWeight.w900, height: 1.15)),
+                    style: TextStyle(fontSize: big ? 18 : 15, fontWeight: FontWeight.w600, height: 1.15, fontFeatures: figures)),
               ]),
             ),
             RoundChip(value: v, size: av * 0.92),
           ]),
-          const SizedBox(height: 3),
+          const SizedBox(height: 4),
           Expanded(child: HandFan(hand: h, lastId: s.lastCardId, toDeck: toDeck, maxCard: big ? 96 : 56)),
           if (tags.isNotEmpty)
             SizedBox(
@@ -735,21 +732,20 @@ class _GameScreenState extends State<GameScreen> {
   Widget _ticker(GameState s) {
     final line = s.log.isEmpty ? '' : s.log.first;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
         child: Container(
           key: ValueKey(line),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xB3000000),
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: C.saffron.withValues(alpha: 0.25)),
+            color: const Color(0x80000000),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Text(line,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: C.ink, fontSize: 13, fontWeight: FontWeight.w600)),
+              style: const TextStyle(color: C.ink, fontSize: 13, fontWeight: FontWeight.w500)),
         ),
       ),
     );
@@ -775,13 +771,13 @@ class _GameScreenState extends State<GameScreen> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (secs != null && s.pending != null && (s.phase == 'deal' || s.phase == 'play'))
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Row(children: [
               Icon(Icons.timer_outlined, size: 16, color: secs <= 5 ? C.coral : C.inkSoft),
               const SizedBox(width: 4),
               Text('${secs}s',
                   style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w800, color: secs <= 5 ? C.coral : C.inkSoft)),
+                      fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: figures, color: secs <= 5 ? C.coral : C.inkSoft)),
             ]),
           ),
         content,
@@ -829,7 +825,7 @@ class _GameScreenState extends State<GameScreen> {
       return Row(children: [
         Expanded(
           child: Text.rich(TextSpan(children: [
-            TextSpan(text: p.name, style: const TextStyle(color: C.saffron, fontWeight: FontWeight.w800)),
+            TextSpan(text: p.name, style: const TextStyle(color: C.saffron, fontWeight: FontWeight.w600)),
             TextSpan(text: p.isCpu ? ' is thinking…' : ' is playing…'),
           ])),
         ),
@@ -840,7 +836,7 @@ class _GameScreenState extends State<GameScreen> {
           TextButton(onPressed: () => _confirmTakeOver(d.player), child: Text('${p.name} not responding?')),
       ]);
     }
-    final name = TextSpan(text: p.name, style: const TextStyle(color: C.saffron, fontWeight: FontWeight.w800));
+    final name = TextSpan(text: p.name, style: const TextStyle(color: C.saffron, fontWeight: FontWeight.w600));
     switch (d.type) {
       case DType.draw:
         return Row(children: [
@@ -852,32 +848,33 @@ class _GameScreenState extends State<GameScreen> {
         final risk = h.sc > 0
             ? 'You hold a Second Chance, so a duplicate won\'t bust you.'
             : 'Chance of a duplicate on your next draw: about ${(dupChance(s, d.player) * 100).round()}%';
-        return Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          runSpacing: 10,
-          spacing: 12,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text.rich(TextSpan(children: [
-                  name,
-                  TextSpan(text: ', you have ${scoreOf(h).value} this round. Hit or stay?'),
-                ])),
-                Text(risk, style: const TextStyle(color: C.inkSoft, fontSize: 12)),
-              ]),
-            ),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: C.stock),
-                onPressed: () => ctl.act(d.player, 'stay'),
-                child: const Text('Stay'),
-              ),
-              const SizedBox(width: 18),
-              HitButton(onPressed: () => ctl.act(d.player, 'draw')),
-            ]),
-          ],
+        final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text.rich(TextSpan(children: [
+            name,
+            TextSpan(text: ', you have ${scoreOf(h).value} this round. Hit or stay?'),
+          ])),
+          const SizedBox(height: 4),
+          Text(risk, style: const TextStyle(color: C.inkSoft, fontSize: 13)),
+        ]);
+        final stay = FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: C.stock,
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+          ),
+          onPressed: () => ctl.act(d.player, 'stay'),
+          child: const Text('Stay'),
+        );
+        final hit = HitButton(onPressed: () => ctl.act(d.player, 'draw'));
+        // HIT stays in the right corner, where the first draw had it, and far
+        // enough from Stay that its glow and a hurried thumb both miss it.
+        return LayoutBuilder(
+          builder: (context, box) => box.maxWidth < 620
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  text,
+                  const SizedBox(height: 12),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [stay, hit]),
+                ])
+              : Row(children: [Expanded(child: text), const SizedBox(width: 16), stay, const SizedBox(width: 40), hit]),
         );
       case DType.target:
         return Text.rich(TextSpan(children: [name, TextSpan(text: ', pick a player for your ${d.card?.label ?? 'card'}.')]));
@@ -893,52 +890,62 @@ class _GameScreenState extends State<GameScreen> {
       PStatus.active: '—',
     };
     final over = s.phase == 'gameOver';
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.55),
-      child: SingleChildScrollView(
+    // The rows scroll when there are many players; the button is always in view.
+    final list = SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (over)
             Center(
               child: Text(
                   widget.daily
                       ? 'Daily score: ${s.players[s.winner!].total}'
-                      : '${s.players[s.winner!].name} wins!',
-                  style: const TextStyle(color: C.saffron, fontSize: 32, fontWeight: FontWeight.w900)),
+                      : '${s.players[s.winner!].name} wins',
+                  style: const TextStyle(color: C.saffron, fontSize: 32, fontWeight: FontWeight.w700)),
             )
           else
             Text('Round ${s.round} results',
-                style: const TextStyle(color: C.saffron, fontSize: 22, fontWeight: FontWeight.w900)),
+                style: const TextStyle(color: C.saffron, fontSize: 20, fontWeight: FontWeight.w600)),
           Text(
             over
-                ? (widget.daily ? 'Same deck for everyone today. Compare with your friends.' : 'Target was ${s.target}.')
-                : (s.tie ? 'Tie at the top above the target. One more round to settle it.' : 'Target: ${s.target} points.'),
+                ? (widget.daily ? 'Same deck for everyone today. Compare with your friends.' : 'Target was ${s.target}')
+                : (s.tie ? 'Tie at the top above the target. One more round to settle it.' : 'Target: ${s.target} points'),
             style: const TextStyle(color: C.inkSoft, fontSize: 13),
           ),
           const SizedBox(height: 8),
+          Row(children: [
+            const Spacer(),
+            for (final l in const ['Round', 'Total'])
+              SizedBox(
+                width: 60,
+                child: Text(l, textAlign: TextAlign.end, style: const TextStyle(color: C.inkSoft, fontSize: 12)),
+              ),
+          ]),
           for (final r in rows)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(s.players[r.player].name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(s.players[r.player].name, style: const TextStyle(fontWeight: FontWeight.w500)),
                     Text('${statusName[r.status]} · ${r.calc}', style: const TextStyle(color: C.inkSoft, fontSize: 12)),
                   ]),
                 ),
                 SizedBox(
                   width: 60,
                   child: Text('${r.value > 0 ? '+' : ''}${r.value}',
-                      textAlign: TextAlign.end, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontSize: 18, color: C.inkSoft, fontFeatures: figures)),
                 ),
                 SizedBox(
                   width: 60,
                   child: Text('${s.players[r.player].total}',
-                      textAlign: TextAlign.end, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, fontFeatures: figures)),
                 ),
               ]),
             ),
-          const SizedBox(height: 8),
-          Align(
+        ]),
+    );
+    final next = Align(
             alignment: Alignment.centerRight,
             child: over
                 ? Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -960,7 +967,15 @@ class _GameScreenState extends State<GameScreen> {
                     ? FilledButton(onPressed: ctl.nextRound, child: const Text('Next round'))
                     : const Text('Waiting for the host to start the next round…',
                         style: TextStyle(color: C.inkSoft))),
-          ),
+    );
+    return Align(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 640, maxHeight: MediaQuery.of(context).size.height * 0.55),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: list),
+          const SizedBox(height: 12),
+          next,
         ]),
       ),
     );

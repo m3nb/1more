@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../engine/engine.dart';
 import '../engine/model.dart';
 import '../game/controller.dart';
+import 'effects.dart';
 import 'game_screen.dart';
 import 'theme.dart';
 
@@ -19,16 +20,12 @@ class TargetPicker extends StatelessWidget {
   const TargetPicker({super.key, required this.value, required this.onChanged});
 
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final t in kTargets)
-          ChoiceChip(
-            label: Text('$t', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            selected: t == value,
-            selectedColor: C.saffron,
-            labelStyle: TextStyle(color: t == value ? C.stockInk : C.ink),
-            onSelected: (_) => onChanged(t),
-          ),
-      ]);
+  Widget build(BuildContext context) => ChoiceGrid<int>(
+        options: {for (final t in kTargets) t: '$t'},
+        value: value,
+        onChanged: onChanged,
+        perRow: kTargets.length,
+      );
 }
 
 /// Which cards are in the deck.
@@ -46,17 +43,13 @@ class DeckModePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (var i = 0; i < kDeckModes.length; i++)
-            ChoiceChip(
-              label: Text(kDeckModes[i], style: const TextStyle(fontWeight: FontWeight.w800)),
-              selected: i == value,
-              selectedColor: C.saffron,
-              labelStyle: TextStyle(color: i == value ? C.stockInk : C.ink),
-              onSelected: (_) => onChanged(i),
-            ),
-        ]),
-        const SizedBox(height: 6),
+        ChoiceGrid<int>(
+          options: {for (var i = 0; i < kDeckModes.length; i++) i: kDeckModes[i]},
+          value: value,
+          onChanged: onChanged,
+          perRow: 2,
+        ),
+        const SizedBox(height: 8),
         Text(_help[value], style: const TextStyle(color: C.inkSoft, fontSize: 12)),
       ]);
 }
@@ -111,8 +104,8 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Local game'), backgroundColor: C.felt),
-      body: Center(
+      appBar: AppBar(title: const Text('Local game')),
+      body: TableBg(child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -125,8 +118,8 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                     icon: const Icon(Icons.remove),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Text('${seats.length}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text('${seats.length}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, fontFeatures: figures)),
                   ),
                   IconButton.outlined(
                     onPressed: seats.length < 8
@@ -156,7 +149,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       SizedBox(
                         width: 28,
                         child: Text('${i + 1}',
-                            style: const TextStyle(color: C.saffron, fontWeight: FontWeight.w900, fontSize: 18)),
+                            style: const TextStyle(color: C.inkSoft, fontWeight: FontWeight.w500, fontSize: 16)),
                       ),
                       Expanded(
                         child: TextField(
@@ -166,7 +159,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                           // Computer characters keep their own names.
                           readOnly: seats[i].type != 'human',
                           enableInteractiveSelection: seats[i].type == 'human',
-                          style: TextStyle(color: seats[i].type == 'human' ? C.ink : C.saffron, fontWeight: FontWeight.w700),
+                          style: TextStyle(color: seats[i].type == 'human' ? C.ink : C.saffron, fontWeight: FontWeight.w600),
                           decoration: InputDecoration(
                             suffixIcon: seats[i].type == 'human'
                                 ? null
@@ -215,26 +208,24 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Label('Points to win'),
                 TargetPicker(value: target, onChanged: (t) => setState(() => target = t)),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 const Label('Cards'),
                 DeckModePicker(value: deckMode, onChanged: (m) => setState(() => deckMode = m)),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 const Label('Computer speed'),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Normal')),
-                    ButtonSegment(value: true, label: Text('Fast')),
-                  ],
-                  selected: {fast},
-                  onSelectionChanged: (v) => setState(() => fast = v.first),
+                ChoiceGrid<bool>(
+                  options: const {false: 'Normal', true: 'Fast'},
+                  value: fast,
+                  onChanged: (v) => setState(() => fast = v),
+                  perRow: 2,
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 SizedBox(width: double.infinity, child: FilledButton(onPressed: _start, child: const Text('Start game'))),
               ]),
             ),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

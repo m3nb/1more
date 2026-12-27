@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../config.dart';
 import '../engine/engine.dart';
 import '../net/session.dart';
+import 'effects.dart';
 import 'game_screen.dart';
 import 'setup_screen.dart';
 import 'theme.dart';
@@ -108,18 +109,17 @@ class _LobbyScreenState extends State<LobbyScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: C.felt,
           title: Text(s.isHost ? 'Your room' : 'Room ${s.code}'),
           leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: _leave),
         ),
-        body: Center(
+        body: TableBg(child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
             child: ListView(padding: const EdgeInsets.all(16), children: [
               if (s.fatal != null)
                 Panel(
                   border: C.coral,
-                  child: Text(s.fatal!, style: const TextStyle(color: C.coral, fontWeight: FontWeight.w700)),
+                  child: Text(s.fatal!, style: const TextStyle(color: C.coral, fontWeight: FontWeight.w600)),
                 ),
               if (s.fatal != null) const SizedBox(height: 16),
               Panel(
@@ -127,7 +127,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   const Label('Room code'),
                   SelectableText(s.code,
                       style: const TextStyle(
-                          fontSize: 44, fontWeight: FontWeight.w900, letterSpacing: 6, color: C.saffron)),
+                          fontSize: 40, fontWeight: FontWeight.w700, letterSpacing: 6, color: C.saffron)),
                   if (s.isHost) ...[
                     const SizedBox(height: 8),
                     if (inviteLink(s.code).isNotEmpty)
@@ -136,7 +136,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     FilledButton.icon(onPressed: _copy, icon: const Icon(Icons.copy), label: const Text('Copy invite')),
                   ],
                   if (s.note != null) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Text(s.note!, style: const TextStyle(color: C.inkSoft)),
                   ],
                 ]),
@@ -150,8 +150,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
-                        backgroundColor: C.felt2,
-                        child: Text('${i + 1}', style: const TextStyle(color: C.saffron, fontWeight: FontWeight.w900)),
+                        // The colour this seat will have at the table.
+                        backgroundColor: playerColor(i).withValues(alpha: 0.16),
+                        child: Text('${i + 1}', style: TextStyle(color: playerColor(i), fontWeight: FontWeight.w600)),
                       ),
                       title: Text(s.seats[i].name + (s.seats[i].cid == s.myId ? ' (you)' : '')),
                       subtitle: Text(_seatType(s.seats[i]), style: const TextStyle(color: C.inkSoft)),
@@ -183,34 +184,30 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   if (s.isHost)
                     TargetPicker(value: s.target, onChanged: s.setTarget)
                   else
-                    Text('${s.target}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 16),
+                    Text('${s.target}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 24),
                   const Label('Cards'),
                   if (s.isHost)
                     DeckModePicker(value: s.deckMode, onChanged: s.setDeckMode)
                   else
                     Text(kDeckModes[s.deckMode.clamp(0, kDeckModes.length - 1).toInt()],
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 16),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 24),
                   const Label('Turn timer'),
                   if (s.isHost)
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final v in const [0, 20, 30, 45])
-                        ChoiceChip(
-                          label: Text(v == 0 ? 'Off' : '${v}s', style: const TextStyle(fontWeight: FontWeight.w800)),
-                          selected: s.turnSeconds == v,
-                          selectedColor: C.saffron,
-                          labelStyle: TextStyle(color: s.turnSeconds == v ? C.stockInk : C.ink),
-                          onSelected: (_) => s.setTurnSeconds(v),
-                        ),
-                    ])
+                    ChoiceGrid<int>(
+                      options: const {0: 'Off', 20: '20s', 30: '30s', 45: '45s'},
+                      value: s.turnSeconds,
+                      onChanged: s.setTurnSeconds,
+                      perRow: 4,
+                    )
                   else
                     Text(s.turnSeconds == 0 ? 'Off' : '${s.turnSeconds} seconds',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
                   const Text('When time runs out, a forced first card is drawn and a normal turn becomes Stay.',
                       style: TextStyle(color: C.inkSoft, fontSize: 12)),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                   if (s.isHost)
                     SizedBox(
                       width: double.infinity,
@@ -228,7 +225,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
               ),
             ]),
           ),
-        ),
+        )),
       ),
     );
   }

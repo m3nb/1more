@@ -57,29 +57,30 @@ class Scoreboard extends StatelessWidget {
     final order = List.generate(s.players.length, (i) => i)
       ..sort((a, b) => s.players[b].total - s.players[a].total);
     return SizedBox(
-      height: 38,
+      height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         itemCount: order.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, k) {
           final i = order[k];
           final p = s.players[i];
           final col = playerColor(i);
           final isLead = lead.contains(i);
           return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: col.withValues(alpha: isLead ? 0.22 : 0.10),
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: col.withValues(alpha: isLead ? 1 : 0.5), width: isLead ? 2 : 1),
+              color: col.withValues(alpha: isLead ? 0.22 : 0.12),
+              borderRadius: BorderRadius.circular(12),
+              // Only the leader is outlined.
+              border: Border.all(color: isLead ? col : Colors.transparent, width: 1.5),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (isLead) const Padding(padding: EdgeInsets.only(right: 5), child: Crown(size: 16)),
-              Text(p.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: col)),
-              const SizedBox(width: 6),
-              Text('${p.total}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              if (isLead) const Padding(padding: EdgeInsets.only(right: 4), child: Crown(size: 16)),
+              Text(p.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: col)),
+              const SizedBox(width: 8),
+              Text('${p.total}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, fontFeatures: figures)),
             ]),
           );
         },

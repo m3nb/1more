@@ -105,12 +105,12 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 12),
               Row(children: [
                 SizedBox(
-                  width: 112,
+                  width: 124,
                   height: 72,
                   child: Stack(clipBehavior: Clip.none, children: [
                     for (var i = 0; i < fan.length; i++)
                       Positioned(
-                        left: 4.0 + i * 26,
+                        left: 12.0 + i * 26,
                         bottom: 0,
                         child: Transform.rotate(
                           angle: (i - 1) * 0.24,
@@ -123,47 +123,45 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 12),
                 const Text('1More', style: titleStyle),
               ]),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               const Text(
                 'Keep drawing or stay and bank your points. Draw a number you already have and your round is gone.',
-                style: TextStyle(color: C.inkSoft, fontSize: 15),
+                style: TextStyle(color: C.inkSoft, fontSize: 15, height: 1.4),
               ),
               const SizedBox(height: 24),
-              Panel(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 20),
-                      textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1),
-                    ),
-                    onPressed: () =>
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LocalSetupScreen())),
-                    child: const Text('Start'),
-                  ),
-                ]),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                ),
+                onPressed: () =>
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LocalSetupScreen())),
+                child: const Text('Start'),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
               ListenableBuilder(
                 listenable: Profile.I,
                 builder: (context, _) => Panel(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     const Label('Every day'),
-                    OutlinedButton.icon(
-                      onPressed: _daily,
-                      icon: const Icon(Icons.today),
-                      label: Text(Profile.I.playedToday
-                          ? 'Daily challenge · your best today: ${Profile.I.todayBest}'
-                          : 'Daily challenge · 5 rounds, same deck for everyone'),
+                    _HomeRow(
+                      icon: Icons.today,
+                      title: 'Daily challenge',
+                      line: Profile.I.playedToday
+                          ? 'Your best today: ${Profile.I.todayBest}'
+                          : '5 rounds, same deck for everyone',
+                      onTap: _daily,
                     ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen())),
-                      icon: Icon(Profile.I.canClaim ? Icons.card_giftcard : Icons.person,
-                          color: Profile.I.canClaim ? C.saffron : null),
-                      label: Text(Profile.I.canClaim
+                    const Divider(height: 1, color: C.line),
+                    _HomeRow(
+                      icon: Profile.I.canClaim ? Icons.card_giftcard : Icons.person,
+                      highlight: Profile.I.canClaim,
+                      title: 'Profile & rewards',
+                      line: Profile.I.canClaim
                           ? 'Daily reward waiting · ${Profile.I.coins} coins'
-                          : 'Profile & rewards · ${Profile.I.coins} coins'),
+                          : '${Profile.I.coins} coins',
+                      onTap: () =>
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen())),
                     ),
                   ]),
                 ),
@@ -175,13 +173,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (!onlineConfigured)
                     const Text('Online play isn\'t set up in this build yet.', style: TextStyle(color: C.inkSoft))
                   else ...[
+                    const SizedBox(height: 8),
                     TextField(
                       controller: _name,
                       maxLength: 16,
                       decoration: const InputDecoration(labelText: 'Your name', counterText: ''),
                     ),
                     const SizedBox(height: 12),
-                    FilledButton.icon(
+                    OutlinedButton.icon(
                       onPressed: _busy ? null : () => _online(true),
                       icon: const Icon(Icons.add),
                       label: const Text('Create a room'),
@@ -218,6 +217,41 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// A tappable line on the home screen: icon, title and what it holds right now.
+class _HomeRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String line;
+  final bool highlight;
+  final VoidCallback onTap;
+  const _HomeRow(
+      {required this.icon, required this.title, required this.line, required this.onTap, this.highlight = false});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(children: [
+              Icon(icon, size: 24, color: highlight ? C.saffron : C.inkSoft),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(line, style: TextStyle(fontSize: 13, color: highlight ? C.saffron : C.inkSoft)),
+                ]),
+              ),
+              const Icon(Icons.chevron_right, size: 24, color: C.inkSoft),
+            ]),
+          ),
+        ),
+      );
+}
+
 class _Rules extends StatelessWidget {
   const _Rules();
   static const rules = [
@@ -240,13 +274,13 @@ class _Rules extends StatelessWidget {
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           tilePadding: EdgeInsets.zero,
-          title: const Text('Quick rules', style: TextStyle(color: C.saffron, fontWeight: FontWeight.w800)),
+          title: const Text('Quick rules', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           children: [
             for (final r in rules)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('•  ', style: TextStyle(color: C.saffron)),
+                  const Text('•  ', style: TextStyle(color: C.inkSoft)),
                   Expanded(child: Text(r, style: const TextStyle(fontSize: 14, height: 1.4))),
                 ]),
               ),
