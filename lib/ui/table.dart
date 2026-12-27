@@ -67,6 +67,38 @@ Size seatSize(Size table, int n, bool portrait, bool me) {
   return Size(me ? min(w * 1.5, table.width * 0.46) : w, h);
 }
 
+/// Where every seat's plate lies on a table of [table] size.
+List<Rect> seatRects(Size table, int n, int bottom) {
+  final portrait = table.width < table.height;
+  final spots = seatSpots(n, bottom, portrait);
+  return [
+    for (var i = 0; i < n; i++)
+      () {
+        final box = seatSize(table, n, portrait, i == bottom);
+        final left = (spots[i].dx * table.width - box.width / 2).clamp(0.0, max(0.0, table.width - box.width));
+        final top = (spots[i].dy * table.height - box.height / 2).clamp(0.0, max(0.0, table.height - box.height));
+        return Offset(left.toDouble(), top.toDouble()) & box;
+      }(),
+  ];
+}
+
+/// Seats have a smallest readable size, so on a short table (the results panel
+/// is open) they would cover each other. This is how much larger to lay the
+/// table out, before shrinking it back to fit, so that no two seats touch.
+double tableZoom(Size table, int n) {
+  for (var z = 1.0; z < 4; z += 0.05) {
+    final r = seatRects(table * z, n, 0);
+    var clear = true;
+    for (var i = 0; i < n && clear; i++) {
+      for (var j = i + 1; j < n && clear; j++) {
+        clear = !r[i].deflate(0.5).overlaps(r[j].deflate(0.5));
+      }
+    }
+    if (clear) return z;
+  }
+  return 4;
+}
+
 // ---------------- the table ----------------
 
 /// A padded wooden rail round a felt top, in the player's table colours.

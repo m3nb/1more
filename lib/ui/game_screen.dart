@@ -516,14 +516,16 @@ class _GameScreenState extends State<GameScreen> {
     return Column(children: [
       Expanded(
         child: LayoutBuilder(builder: (context, box) {
-          final w = box.maxWidth, h = box.maxHeight;
-          final portrait = w < h;
+          if (box.maxWidth <= 0 || box.maxHeight <= 0) return const SizedBox.shrink();
           final n = s.players.length;
           final bottom = _mySeat(s) ?? 0;
-          final spots = seatSpots(n, bottom, portrait);
+          final size = box.biggest * tableZoom(box.biggest, n);
+          final w = size.width, h = size.height;
+          final portrait = w < h;
+          final seats = seatRects(size, n, bottom);
           final deckW = (min(w, h) * 0.11).clamp(34.0, 58.0).toDouble();
           final deck = Offset(w * 0.5, h * (portrait ? 0.5 : 0.46));
-          return Stack(clipBehavior: Clip.none, children: [
+          final table = Stack(clipBehavior: Clip.none, children: [
             Positioned.fill(
               child: Padding(
                 padding: EdgeInsets.symmetric(
@@ -538,25 +540,20 @@ class _GameScreenState extends State<GameScreen> {
               top: deck.dy - (deckW * 1.4 + 8) / 2,
               child: RepaintBoundary(child: DeckPile(count: s.deck.length, width: deckW)),
             ),
-            for (var i = 0; i < n; i++) _placeSeat(s, i, Size(w, h), spots[i], portrait, i == bottom, deck),
+            for (var i = 0; i < n; i++) _placeSeat(s, i, seats[i], i == bottom, deck),
           ]);
+          return FittedBox(child: SizedBox.fromSize(size: size, child: table));
         }),
       ),
       _ticker(s),
     ]);
   }
 
-  Widget _placeSeat(GameState s, int i, Size t, Offset spot, bool portrait, bool big, Offset deck) {
-    final box = seatSize(t, s.players.length, portrait, big);
-    final left = (spot.dx * t.width - box.width / 2).clamp(0.0, max(0.0, t.width - box.width)).toDouble();
-    final top = (spot.dy * t.height - box.height / 2).clamp(0.0, max(0.0, t.height - box.height)).toDouble();
-    final handCentre = Offset(left + box.width / 2, top + box.height * 0.62);
-    return Positioned(
-      left: left,
-      top: top,
-      width: box.width,
-      height: box.height,
-      child: RepaintBoundary(child: _seat(s, i, box, deck - handCentre, big)),
+  Widget _placeSeat(GameState s, int i, Rect r, bool big, Offset deck) {
+    final handCentre = Offset(r.center.dx, r.top + r.height * 0.62);
+    return Positioned.fromRect(
+      rect: r,
+      child: RepaintBoundary(child: _seat(s, i, r.size, deck - handCentre, big)),
     );
   }
 
