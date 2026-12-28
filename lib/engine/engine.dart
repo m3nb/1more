@@ -136,7 +136,8 @@ class Engine {
   }
 
   /// Returns true when the action was legal and applied.
-  bool apply(int player, String type, {int? target}) {
+  /// [card] is the id of the card to take with a Steal.
+  bool apply(int player, String type, {int? target, int? card}) {
     final d = s.pending;
     if (d == null || d.player != player) return false;
     switch (d.type) {
@@ -162,8 +163,18 @@ class Engine {
         break;
       case DType.target:
         if (type != 'target' || target == null || !d.candidates.contains(target)) return false;
+        GameCard? pick;
+        if (d.kind == 'steal') {
+          final me = s.players[player].hand, them = s.players[target].hand;
+          if (card == null) {
+            pick = bestSteal(me, them);
+          } else {
+            pick = stealOptions(me, them).where((c) => c.id == card).firstOrNull;
+            if (pick == null) return false;
+          }
+        }
         s.pending = null;
-        _resolve(player, d.kind!, target, d.card!);
+        _resolve(player, d.kind!, target, d.card!, pick);
         break;
     }
     _run();
@@ -313,18 +324,29 @@ class Engine {
         _ask(i, c.t.name, [for (var k = 0; k < n; k++) if (s.players[k].hand.active) k], c);
         break;
       case CardType.steal:
+        _log('${p.name} drew Steal.');
+        final marks = [
+          for (var k = 0; k < n; k++)
+            if (k != i && s.players[k].hand.active && stealOptions(h, s.players[k].hand).isNotEmpty) k
+        ];
+        // Never force someone to take a card that can only hurt them.
+        if (marks.any((k) => stealOptions(h, s.players[k].hand).any((x) => worthStealing(h, x)))) {
+          // Asked even with one rival left: there is still a card to choose.
+          s.pending = Decision(DType.target, i, kind: 'steal', candidates: marks, card: c);
+        } else {
+          s.discard.add(c);
+          _log('Nothing to steal. Discarded.');
+        }
+        break;
       case CardType.swap:
         _log('${p.name} drew ${c.label}.');
         final cands = [
           for (var k = 0; k < n; k++)
-            if (k != i &&
-                s.players[k].hand.active &&
-                (c.t == CardType.steal ? _stealPick(i, k) != null : _swapPick(i, k) != null))
-              k
+            if (k != i && s.players[k].hand.active && _swapPick(i, k) != null) k
         ];
         if (cands.isEmpty) {
           s.discard.add(c);
-          _log('Nothing to ${c.t == CardType.steal ? 'steal' : 'swap'}. Discarded.');
+          _log('Nothing to swap. Discarded.');
         } else {
           _ask(i, c.t.name, cands, c);
         }
@@ -340,16 +362,6 @@ class Engine {
         }
         break;
     }
-  }
-
-  /// Steal takes the highest number the thief does not already hold.
-  GameCard? _stealPick(int me, int t) {
-    final mine = s.players[me].hand.nums;
-    final theirs = [...s.players[t].hand.nums]..sort((a, b) => b.v - a.v);
-    for (final c in theirs) {
-      if (!mine.any((x) => x.v == c.v)) return c;
-    }
-    return null;
   }
 
   /// Swap trades my lowest number for their highest, when that is an
@@ -375,7 +387,7 @@ class Engine {
     }
   }
 
-  void _resolve(int chooser, String kind, int t, GameCard card) {
+  void _resolve(int chooser, String kind, int t, GameCard card, [GameCard? pick]) {
     final tp = s.players[t];
     final name = s.players[chooser].name;
     final me = s.players[chooser];
@@ -426,13 +438,11 @@ class Engine {
         _log('$name gave ${_who(chooser, t)} One More: one card, then stop.');
         break;
       case 'steal':
-        final pick = _stealPick(chooser, t);
         s.discard.add(card);
         if (pick != null) {
-          tp.hand.nums.remove(pick);
-          me.hand.nums.add(pick);
-          _log('$name stole the ${pick.v} from ${tp.name}.');
-          if (me.hand.nums.length == 7) {
+          moveCard(tp.hand, me.hand, pick);
+          _log('$name stole ${pick.isNumber ? 'the ' : ''}${pick.label} from ${tp.name}.');
+          if (pick.isNumber && me.hand.nums.length == 7) {
             _log('$name has seven different numbers: +15!');
             _emit('seven', chooser, 0);
           }

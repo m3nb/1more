@@ -123,9 +123,6 @@ class PokerTable extends StatelessWidget {
                   colors: [Color(0xFF5A3620), Color(0xFF2E1A0D), Color(0xFF170B05)],
                 ),
                 border: Border.all(color: const Color(0x40FFD9A0), width: 1),
-                boxShadow: const [
-                  BoxShadow(color: Color(0xB3000000), blurRadius: 34, offset: Offset(0, 16)),
-                ],
               ),
               padding: EdgeInsets.all(rail),
               child: Container(
@@ -186,7 +183,7 @@ class _FeltPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rnd = Random(7);
-    final n = (size.width * size.height / 110).clamp(0, 5000).toInt();
+    final n = (size.width * size.height / 110).clamp(0, 1500).toInt();
     final light = <Offset>[], dark = <Offset>[];
     for (var i = 0; i < n; i++) {
       final o = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);

@@ -32,9 +32,15 @@ const _paper = LinearGradient(
   stops: [0, 0.6, 1],
 );
 
+/// Blurred only on large cards: a full table holds dozens of small ones, and
+/// blurring every one of them on every frame makes phones stutter.
 List<BoxShadow> cardShadow(double w) => [
+      if (w < 64)
+        BoxShadow(color: const Color(0x59000000), offset: Offset(0, w * 0.04))
+      else ...[
       BoxShadow(color: const Color(0x8C000000), offset: Offset(0, w * 0.05), blurRadius: w * 0.1),
       const BoxShadow(color: Color(0x40000000), offset: Offset(0, 1), blurRadius: 1),
+      ],
     ];
 
 /// A printed playing card: paper face, corner index, picture panel for specials.
@@ -47,8 +53,16 @@ class CardView extends StatelessWidget {
   /// lands) and turns over on the way. Without [flyFrom] it simply turns over.
   final bool fresh;
   final Offset? flyFrom;
+
+  /// No glow round the ×2, for lists of cards to choose from.
+  final bool still;
   const CardView(this.card,
-      {super.key, this.width = 44, this.duplicate = false, this.fresh = false, this.flyFrom});
+      {super.key,
+      this.width = 44,
+      this.duplicate = false,
+      this.fresh = false,
+      this.flyFrom,
+      this.still = false});
 
   List<Color> get _panel {
     switch (card.t) {
@@ -170,7 +184,7 @@ class CardView extends StatelessWidget {
                 color: ink,
                 height: 1,
                 letterSpacing: -1,
-                shadows: [Shadow(color: ink.withValues(alpha: 0.25), offset: Offset(0, w * 0.02), blurRadius: 1)],
+                shadows: w < 64 ? null : [Shadow(color: ink.withValues(alpha: 0.25), offset: Offset(0, w * 0.02), blurRadius: 1)],
               )),
         ),
       );
@@ -191,7 +205,7 @@ class CardView extends StatelessWidget {
       final asText = card.t == CardType.minus || card.t == CardType.div2;
       final light = card.t == CardType.shield;
       final fg = light ? const Color(0xFF1C2433) : Colors.white;
-      final shadow = [Shadow(color: Colors.black.withValues(alpha: 0.35), offset: Offset(0, w * 0.02), blurRadius: 2)];
+      final shadow = w < 64 ? null : [Shadow(color: Colors.black.withValues(alpha: 0.35), offset: Offset(0, w * 0.02), blurRadius: 2)];
       Widget art;
       if (asText) {
         art = Text(card.label,
@@ -264,7 +278,7 @@ class CardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget c = _face();
-    if (card.t == CardType.x2) {
+    if (card.t == CardType.x2 && !still) {
       c = Pulse(color: const Color(0xFFFF6A00), radius: width * 0.09, spread: width * 0.4, child: c);
     }
     if (duplicate) c = Transform.rotate(angle: -0.12, child: c);

@@ -80,6 +80,96 @@ void main() {
       expect(e.s.players[1].hand.nums, isEmpty);
     });
 
+    // P0 holds [mine] and has just drawn Steal; P1 holds [theirs].
+    Engine stealing(RoundHand mine, RoundHand theirs, {RoundHand? third}) {
+      final hands = [mine, theirs, if (third != null) third];
+      final s = GameState(
+        players: [for (var i = 0; i < hands.length; i++) Player(name: 'P$i', type: 'human', hand: hands[i]..drawn = 1)],
+        target: 200,
+        deck: [n(90, 1), const GameCard(91, CardType.steal)],
+        phase: 'play',
+        order: [for (var i = 0; i < hands.length; i++) i],
+        pending: const Decision(DType.turn, 0),
+      );
+      final e = Engine(s, Random(1));
+      e.apply(0, 'draw');
+      return e;
+    }
+
+    test('Steal takes the chosen card, not just the highest number', () {
+      final e = stealing(RoundHand(nums: [n(1, 3)]), RoundHand(nums: [n(2, 9), n(3, 5)]));
+      expect(e.s.pending!.kind, 'steal'); // asked even with a single rival
+      expect(e.apply(0, 'target', target: 1, card: 3), isTrue);
+      expect(e.s.players[0].hand.nums.map((c) => c.v), [3, 5]);
+      expect(e.s.players[1].hand.nums.map((c) => c.v), [9]);
+    });
+
+    test('Steal refuses a number the thief already holds', () {
+      final e = stealing(RoundHand(nums: [n(1, 9)]), RoundHand(nums: [n(2, 9), n(3, 5)]));
+      expect(stealOptions(e.s.players[0].hand, e.s.players[1].hand).map((c) => c.id), [3]);
+      expect(e.apply(0, 'target', target: 1, card: 2), isFalse);
+      expect(e.apply(0, 'target', target: 1, card: 77), isFalse);
+      expect(e.s.pending!.kind, 'steal');
+    });
+
+    test('Steal can take ×2 and a + card', () {
+      final e = stealing(RoundHand(nums: [n(1, 10)]),
+          RoundHand(nums: [n(2, 4)], mods: [const GameCard(3, CardType.x2), const GameCard(4, CardType.add, 6)]));
+      e.apply(0, 'target', target: 1, card: 3);
+      expect(scoreOf(e.s.players[0].hand).value, 20);
+      expect(scoreOf(e.s.players[1].hand).value, 10);
+    });
+
+    test('Steal can take a second Second Chance, and each one saves', () {
+      final e = stealing(RoundHand(nums: [n(1, 7)], acts: [const GameCard(2, CardType.sc)], sc: 1),
+          RoundHand(nums: [n(3, 4)], acts: [const GameCard(4, CardType.sc)], sc: 1));
+      e.apply(0, 'target', target: 1, card: 4);
+      final h = e.s.players[0].hand;
+      expect(h.sc, 2);
+      expect(e.s.players[1].hand.sc, 0);
+      e.apply(1, 'stay');
+      for (final left in [1, 0]) {
+        e.s.deck = [n(60 + left, 7)];
+        e.apply(0, 'draw');
+        expect(h.sc, left);
+        expect(h.acts.where((c) => c.t == CardType.sc).length, left);
+        expect(h.active, isTrue);
+      }
+    });
+
+    test('Stealing a Negative moves the minus sign', () {
+      final e = stealing(RoundHand(nums: [n(1, 7)], acts: [const GameCard(2, CardType.neg)], neg: true),
+          RoundHand(nums: [n(3, 4)], acts: [const GameCard(4, CardType.neg)], neg: true));
+      e.apply(0, 'target', target: 1, card: 4);
+      expect(scoreOf(e.s.players[0].hand).value, 7);
+      expect(scoreOf(e.s.players[1].hand).value, 4);
+    });
+
+    test('Steal is discarded when only harmful cards are left', () {
+      final e = stealing(RoundHand(nums: [n(1, 7)]),
+          RoundHand(nums: [n(2, 7)], mods: [const GameCard(3, CardType.minus, 8)]));
+      expect(e.s.pending!.type, DType.turn);
+      expect(e.s.discard.map((c) => c.t), [CardType.steal]);
+    });
+
+    test('Shield blocks a Steal', () {
+      final e = stealing(RoundHand(nums: [n(1, 7)]),
+          RoundHand(nums: [n(2, 9)], acts: [const GameCard(3, CardType.shield)], shield: 1));
+      e.apply(0, 'target', target: 1);
+      expect(e.s.players[1].hand.nums.single.v, 9);
+      expect(e.s.players[1].hand.shield, 0);
+      expect(e.s.evType, 'shield');
+    });
+
+    test('The computer skips a rival who only has harmful cards', () {
+      final e = stealing(RoundHand(nums: [n(1, 7)]), RoundHand(mods: [const GameCard(3, CardType.minus, 8)]),
+          third: RoundHand(nums: [n(4, 5)]));
+      e.s.players[0].type = 'vex';
+      e.s.players[1].total = 150;
+      expect(e.s.pending!.candidates, [1, 2]);
+      expect(decideAi(e.s, Random(1)).target, 2);
+    });
+
     test('One More: one card, then the player has to stop', () {
       final e = rigged([n(1, 3), n(2, 9), const GameCard(3, CardType.onemore), n(4, 6)]);
       e.apply(0, 'draw'); // 3

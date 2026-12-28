@@ -346,7 +346,7 @@ class HostController extends EngineController {
     if (player == null || player < 0 || player >= engine.s.players.length) return;
     final p = engine.s.players[player];
     if (p.type != 'remote' || p.clientId != from) return;
-    final ok = engine.apply(player, m['type'] as String? ?? '', target: (m['target'] as num?)?.toInt());
+    final ok = engine.apply(player, m['type'] as String? ?? '', target: (m['target'] as num?)?.toInt(), card: (m['card'] as num?)?.toInt());
     if (ok) {
       changed();
     } else {
@@ -458,9 +458,14 @@ class GuestController extends GameController {
   }
 
   @override
-  void act(int player, String type, {int? target}) {
+  void act(int player, String type, {int? target, int? card}) {
     if (!canControl(player)) return;
-    session.link.send('act', {'player': player, 'type': type, if (target != null) 'target': target});
+    session.link.send('act', {
+      'player': player,
+      'type': type,
+      if (target != null) 'target': target,
+      if (card != null) 'card': card,
+    });
   }
 
   @override

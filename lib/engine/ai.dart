@@ -231,6 +231,15 @@ int? _rockyTarget(GameState s, Decision d, Random rng) {
 }
 
 int _pickTarget(GameState s, Decision d, Random rng) {
+  if (d.kind == 'steal') {
+    // Only rob someone who holds a card worth having.
+    final me = s.players[d.player].hand;
+    final good = [
+      for (final k in d.candidates)
+        if (stealOptions(me, s.players[k].hand).any((c) => worthStealing(me, c))) k
+    ];
+    if (good.isNotEmpty) d = Decision(d.type, d.player, kind: d.kind, candidates: good, card: d.card);
+  }
   int? pick;
   switch (s.players[d.player].type) {
     case 'vex':

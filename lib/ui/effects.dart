@@ -6,68 +6,6 @@ import 'package:flutter/services.dart';
 import '../profile.dart';
 import 'theme.dart';
 
-/// Drifting specks: snow falling for Freeze, embers rising for ×2.
-class Particles extends StatefulWidget {
-  final Color color;
-  final bool up;
-  const Particles({super.key, required this.color, this.up = false});
-
-  @override
-  State<Particles> createState() => _ParticlesState();
-}
-
-class _ParticlesState extends State<Particles> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-        child: RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) =>
-                CustomPaint(painter: _ParticlePainter(_c.value, widget.color, widget.up), size: Size.infinite),
-          ),
-        ),
-      );
-}
-
-class _ParticlePainter extends CustomPainter {
-  final double t;
-  final Color color;
-  final bool up;
-  _ParticlePainter(this.t, this.color, this.up);
-
-  double _frac(double v) => v - v.floorToDouble();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (var i = 0; i < 46; i++) {
-      final speed = 1 + (i % 3);
-      var y = _frac(i * 0.293 + t * speed);
-      if (up) y = 1 - y;
-      final sway = sin((t * 2 * pi * speed) + i) * 12;
-      final x = _frac(i * 0.618) * size.width + sway;
-      final r = 2.0 + _frac(i * 0.71) * 4.5;
-      final fade = up ? y : 1 - y * 0.4;
-      canvas.drawCircle(
-        Offset(x, y * size.height),
-        r,
-        Paint()..color = color.withValues(alpha: (0.25 + 0.6 * _frac(i * 0.37)) * fade.clamp(0.0, 1.0)),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ParticlePainter old) => old.t != t;
-}
-
 /// A glow that breathes around its child. Used for the ×2 card.
 class Pulse extends StatefulWidget {
   final Widget child;

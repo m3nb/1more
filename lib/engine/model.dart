@@ -87,6 +87,18 @@ class RoundHand {
 
   bool get active => status == PStatus.active;
 
+  RoundHand copy() => RoundHand(
+        nums: [...nums],
+        mods: [...mods],
+        acts: [...acts],
+        sc: sc,
+        shield: shield,
+        neg: neg,
+        status: status,
+        drawn: drawn,
+        bust: bust,
+      );
+
   List<GameCard> get allCards => [...nums, ...mods, ...acts, if (bust != null) bust!];
 
   Map<String, dynamic> toJson() => {
@@ -115,6 +127,82 @@ class RoundHand {
       bust: m['b'] == null ? null : GameCard.fromJson(m['b']),
     );
   }
+}
+
+/// Moves a card from one hand to another, along with what it does.
+void moveCard(RoundHand from, RoundHand to, GameCard c) {
+  if (c.isNumber) {
+    from.nums.removeWhere((x) => x.id == c.id);
+    to.nums.add(c);
+  } else if (from.mods.any((x) => x.id == c.id)) {
+    from.mods.removeWhere((x) => x.id == c.id);
+    to.mods.add(c);
+  } else {
+    from.acts.removeWhere((x) => x.id == c.id);
+    to.acts.add(c);
+    if (c.t == CardType.sc) {
+      from.sc--;
+      to.sc++;
+    } else if (c.t == CardType.shield) {
+      from.shield--;
+      to.shield++;
+    } else if (c.t == CardType.neg) {
+      // Two Negatives cancel, so losing or gaining one always flips the sign.
+      from.neg = !from.neg;
+      to.neg = !to.neg;
+    }
+  }
+}
+
+/// What [me] can take from [them] with a Steal: any card at all, except a
+/// number [me] already holds.
+List<GameCard> stealOptions(RoundHand me, RoundHand them) => [
+      for (final c in [...them.nums, ...them.mods, ...them.acts])
+        if (!c.isNumber || !me.nums.any((x) => x.v == c.v)) c
+    ];
+
+/// How [me]'s round points change by stealing [c] from [them].
+int stealGain(RoundHand me, RoundHand them, GameCard c) {
+  final a = me.copy(), b = them.copy();
+  moveCard(b, a, c);
+  return scoreOf(a).value - scoreOf(me).value;
+}
+
+/// Whether anyone would want [c]: not a card that only costs points, and not
+/// one that has already done its work.
+bool worthStealing(RoundHand me, GameCard c) {
+  switch (c.t) {
+    case CardType.minus:
+    case CardType.div2:
+    case CardType.flip3:
+    case CardType.onemore:
+    case CardType.freeze:
+      return false;
+    case CardType.neg:
+      return me.neg;
+    default:
+      return true;
+  }
+}
+
+/// The strongest card to steal: for the computer, for a player whose time ran
+/// out, and for a device on an older version that does not name a card.
+GameCard? bestSteal(RoundHand me, RoundHand them) {
+  GameCard? best;
+  var bestScore = double.negativeInfinity;
+  for (final c in stealOptions(me, them)) {
+    final a = me.copy(), b = them.copy();
+    moveCard(b, a, c);
+    final v = (scoreOf(a).value - scoreOf(me).value) +
+        (scoreOf(them).value - scoreOf(b).value) * 0.5 +
+        (c.t == CardType.sc ? 10 : 0) -
+        (worthStealing(me, c) ? 0 : 100);
+    if (v > bestScore) {
+      best = c;
+      bestScore = v;
+    }
+  }
+  return best;
 }
 
 /// A computer character with its own way of playing.

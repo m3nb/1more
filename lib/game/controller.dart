@@ -15,7 +15,7 @@ abstract class GameController extends ChangeNotifier {
   /// Can this device make the pending decision for seat [i]?
   bool canControl(int i);
 
-  void act(int player, String type, {int? target});
+  void act(int player, String type, {int? target, int? card});
 
   /// Whether this device may start the next round.
   bool get canAdvanceRound;
@@ -125,9 +125,9 @@ class EngineController extends GameController {
   bool canControl(int i) => engine.s.players[i].type == 'human';
 
   @override
-  void act(int player, String type, {int? target}) {
+  void act(int player, String type, {int? target, int? card}) {
     if (!canControl(player)) return;
-    if (engine.apply(player, type, target: target)) changed();
+    if (engine.apply(player, type, target: target, card: card)) changed();
   }
 
   @override
@@ -163,19 +163,19 @@ class EngineController extends GameController {
     if (d == null) return;
     final p = engine.s.players[d.player];
     if (!p.isCpu) return;
-    // Leave room for the on-screen moment (bust, save, action card, ×2).
+    // Leave time to read the notice (bust, save, action card, ×2).
     var pause = 0;
     final s = engine.s;
     if (s.evId != _lastEvent) {
       _lastEvent = s.evId;
-      pause = s.evType == 'saved' ? 2600 : 1400;
+      pause = s.evType == 'saved' ? 1500 : 1000;
     }
     if (s.lastCardId != _lastCard) {
       _lastCard = s.lastCardId;
       final special = s.players.any((q) =>
           q.hand.acts.any((c) => c.id == _lastCard) ||
           q.hand.mods.any((c) => c.id == _lastCard && c.t == CardType.x2));
-      if (special && pause == 0) pause = 1500;
+      if (special && pause == 0) pause = 900;
     }
     if (fast) pause = pause ~/ 3;
     _timer = Timer(Duration(milliseconds: (fast ? 250 : 900) + pause), () {

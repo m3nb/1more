@@ -8,8 +8,8 @@ import '../engine/ai.dart';
 import '../engine/model.dart';
 import '../game/controller.dart';
 import '../profile.dart';
-import 'card_view.dart';
 import 'effects.dart';
+import 'notice.dart';
 import 'scoreboard.dart';
 import 'table.dart';
 import 'theme.dart';
@@ -28,39 +28,9 @@ const _kindHelp = {
   'minus': 'These points come off their round.',
   'div2': 'Their number cards count for half.',
   'onemore': 'They draw one card, then must stop.',
-  'steal': 'You take their highest number you do not have.',
+  'steal': 'Then choose which of their cards to take.',
   'swap': 'Your lowest number for their highest.',
 };
-
-/// A card that turns over from its back as it appears.
-class _FlipIn extends StatelessWidget {
-  final double width;
-  final Widget child;
-  const _FlipIn({super.key, required this.width, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final back = CardBack(width: width);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.0, end: 1.0),
-      duration: const Duration(milliseconds: 620),
-      curve: Curves.easeOutQuart,
-      builder: (context, t, _) {
-        final angle = (1 - t) * pi;
-        return Transform.scale(
-          scale: 0.7 + 0.3 * t,
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0012)
-              ..rotateY(angle),
-            child: angle > pi / 2 ? back : child,
-          ),
-        );
-      },
-    );
-  }
-}
 
 class GameScreen extends StatefulWidget {
   final GameController controller;
@@ -135,12 +105,15 @@ class _GameScreenState extends State<GameScreen> {
       });
     }
   }
-  GameCard? _flash;
-  GameCard? _flashCard2;
-  String? _flashTitle;
-  String _flashLine = '';
-  String _flashKind = '';
-  Timer? _flashTimer;
+
+  // The strip at the top that says what just happened.
+  Notice? _notice;
+  Timer? _noticeTimer;
+
+  // The action card last waiting for a target, and the newest log line then,
+  // to find the line that says how it was played.
+  Decision? _lastPick;
+  String? _lastLog;
 
   // How long the table has been waiting on the same decision.
   int _waitVersion = -1;
@@ -162,23 +135,26 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void dispose() {
     ctl.removeListener(_onState);
-    _flashTimer?.cancel();
+    _noticeTimer?.cancel();
     _tick?.cancel();
     super.dispose();
   }
 
-  void _showFlash(GameCard card,
-      {GameCard? second, String? title, required String line, required String kind, int ms = 1700}) {
-    _flashTimer?.cancel();
-    _flash = card;
-    _flashCard2 = second;
-    _flashTitle = title;
-    _flashLine = line;
-    _flashKind = kind;
-    _flashTimer = Timer(Duration(milliseconds: ms), () {
-      if (mounted) setState(() => _flash = null);
+  void _show(GameCard card, String title, String line, {bool bad = false, int ms = 2200}) {
+    _noticeTimer?.cancel();
+    _notice = Notice(key: ValueKey('$title$line'), card: card, title: title, line: line, bad: bad);
+    _noticeTimer = Timer(Duration(milliseconds: ms), () {
+      if (mounted) setState(() => _notice = null);
     });
     if (mounted) setState(() {});
+  }
+
+  /// The log line written when the last action card was played.
+  String? _played(GameState s) {
+    final old = _lastLog;
+    if (old == null) return null;
+    final i = s.log.indexOf(old);
+    return i > 0 ? s.log[i - 1] : null;
   }
 
   void _onState() {
@@ -189,6 +165,7 @@ class _GameScreenState extends State<GameScreen> {
       _waitSince = DateTime.now();
     }
     if (s.phase == 'deal' || s.phase == 'play') {
+      if (s.round != _floatRound) _float.clear();
       for (var i = 0; i < s.players.length; i++) {
         final v = scoreOf(s.players[i].hand).value;
         final old = _prevVal[i];
@@ -198,6 +175,11 @@ class _GameScreenState extends State<GameScreen> {
       _floatRound = s.round;
     }
     _record(s);
+    final d = s.pending;
+    final was = _lastPick;
+    final played = was != null && was.card!.id != d?.card?.id ? _played(s) : null;
+    _lastPick = d != null && d.type == DType.target && d.card != null ? d : null;
+    _lastLog = s.log.isEmpty ? null : s.log.first;
     if (s.lastCardId != null && s.lastCardId != _seenCard) HapticFeedback.selectionClick();
     // A bust, or a duplicate that Second Chance absorbed.
     if (s.evId != _seenEvent) {
@@ -208,37 +190,31 @@ class _GameScreenState extends State<GameScreen> {
         final name = s.players[s.evPlayer].name;
         final dup = GameCard(-100 - s.evId, CardType.num, s.evValue);
         if (s.evType == 'saved') {
-          _showFlash(dup,
-              second: GameCard(-500 - s.evId, CardType.sc),
-              title: 'Duplicate ${s.evValue}!',
-              line: 'Second Chance saved $name. Both cards are discarded.',
-              kind: 'saved',
-              ms: 2800);
+          _show(dup, 'Duplicate ${s.evValue}', 'Second Chance saved $name. Both cards are discarded.', ms: 2800);
         } else if (s.evType == 'bust') {
           HapticFeedback.heavyImpact();
-          _showFlash(dup, title: 'BUST!', line: '$name drew a second ${s.evValue}.', kind: 'bust', ms: 1500);
+          _show(dup, 'Bust', '$name drew a second ${s.evValue}.', bad: true);
         } else if (s.evType == 'seven') {
-          _showFlash(GameCard(-900 - s.evId, CardType.add, 15),
-              title: 'SEVEN!', line: '$name has seven different numbers.', kind: 'seven', ms: 1900);
+          _show(GameCard(-900 - s.evId, CardType.add, 15), 'Seven numbers', '$name gets 15 extra points.');
         } else if (s.evType == 'shield') {
-          _showFlash(GameCard(-900 - s.evId, CardType.shield),
-              title: 'BLOCKED!', line: "$name's Shield stopped it.", kind: 'shield', ms: 1800);
+          _show(GameCard(-900 - s.evId, CardType.shield), 'Blocked', played ?? "$name's Shield stopped it.");
         }
         return;
       }
     }
+    if (played != null) {
+      _seenCard = s.lastCardId;
+      _show(was!.card!, was.card!.label, played, ms: 2600);
+      return;
+    }
     final id = s.lastCardId;
     if (id == null || id == _seenCard) return;
     _seenCard = id;
-    final d = s.pending;
-    if (d != null && d.type == DType.target && d.card?.id == id) return; // the chooser overlay shows it
+    if (d != null && d.type == DType.target && d.card?.id == id) return; // shown while they choose
     for (final p in s.players) {
       for (final c in [...p.hand.acts, ...p.hand.mods]) {
         if (c.id == id && (c.isAction || c.t == CardType.x2)) {
-          _showFlash(c,
-              title: c.t == CardType.x2 ? 'DOUBLE!' : null,
-              line: c.t == CardType.x2 ? '${p.name} doubles their numbers.' : '${p.name} drew it',
-              kind: c.t.name);
+          _show(c, c.label, c.t == CardType.x2 ? '${p.name} doubles their numbers.' : '${p.name} drew it.');
           return;
         }
       }
@@ -287,13 +263,17 @@ class _GameScreenState extends State<GameScreen> {
               }
               final playing = s.phase == 'deal' || s.phase == 'play';
               final d = s.pending;
-              Widget overlay = const SizedBox.shrink(key: ValueKey('none'));
-              if (playing && d != null && d.type == DType.target && d.card != null) {
-                overlay = SizedBox.expand(key: ValueKey('pick${d.card!.id}'), child: _reveal(s, d.card!, d));
-              } else if (_flash != null) {
-                overlay = SizedBox.expand(
-                  key: ValueKey('flash${_flash!.id}'),
-                  child: IgnorePointer(child: _reveal(s, _flash!, null)),
+              final asking = playing && d != null && d.type == DType.target && d.card != null;
+              final mine = asking && ctl.canControl(d.player);
+              Widget notice = const SizedBox.shrink(key: ValueKey('quiet'));
+              if (_notice != null) {
+                notice = _notice!;
+              } else if (asking && !mine) {
+                notice = Notice(
+                  key: ValueKey('wait${d.card!.id}'),
+                  card: d.card!,
+                  title: d.card!.label,
+                  line: '${s.players[d.player].name} is choosing a player…',
                 );
               }
               return Stack(children: [
@@ -306,146 +286,36 @@ class _GameScreenState extends State<GameScreen> {
                 ]),
                 Positioned.fill(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 260),
-                    reverseDuration: const Duration(milliseconds: 320),
-                    switchInCurve: Curves.easeOut,
-                    switchOutCurve: Curves.easeIn,
-                    child: overlay,
+                    duration: const Duration(milliseconds: 180),
+                    child: mine
+                        ? TargetPicker(
+                            key: ValueKey('pick${d.card!.id}'),
+                            state: s,
+                            decision: d,
+                            help: _kindHelp[d.kind],
+                            onPick: (target, [card]) => ctl.act(d.player, 'target', target: target, card: card),
+                          )
+                        : const SizedBox.shrink(key: ValueKey('none')),
                   ),
                 ),
+                if (!mine)
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    top: 4,
+                    child: IgnorePointer(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        child: notice,
+                      ),
+                    ),
+                  ),
               ]);
             },
           )),
         ),
       ),
     );
-  }
-
-  // ---------------- big action card ----------------
-
-  static const _revealBg = {
-    'freeze': Color(0xEB06304F),
-    'x2': Color(0xEB4A1200),
-    'neg': Color(0xEB3A0838),
-    'flip3': Color(0xEB1E0F52),
-    'sc': Color(0xEB06381F),
-    'saved': Color(0xEB06381F),
-    'bust': Color(0xEB5A0714),
-    'give': Color(0xEB06381F),
-    'seven': Color(0xEB4A3300),
-    'shield': Color(0xEB1F2A3D),
-    'minus': Color(0xEB101018),
-    'steal': Color(0xEB4A1E00),
-  };
-
-  Widget _reveal(GameState s, GameCard card, Decision? d) {
-    final w = MediaQuery.of(context).size.width;
-    final cw = (w * 0.42).clamp(130.0, 210.0).toDouble();
-    final chooser = d == null ? null : s.players[d.player];
-    final mine = d != null && ctl.canControl(d.player);
-    final kind = d == null ? _flashKind : card.t.name;
-    final title = d == null ? (_flashTitle ?? card.label) : card.label;
-    final isDup = kind == 'saved' || kind == 'bust';
-    String line;
-    if (d == null) {
-      line = _flashLine;
-    } else if (mine) {
-      line = '${chooser!.name}, pick a player';
-    } else {
-      line = '${chooser!.name} is choosing…';
-    }
-    final second = d == null ? _flashCard2 : null;
-    return Stack(children: [
-      Positioned.fill(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              radius: 0.95,
-              colors: [
-                (_revealBg[kind] ?? const Color(0xEB14060A)).withValues(alpha: 0.72),
-                _revealBg[kind] ?? const Color(0xEB14060A),
-                const Color(0xF5000000),
-              ],
-              stops: const [0, 0.55, 1],
-            ),
-          ),
-        ),
-      ),
-      if (kind == 'freeze') const Positioned.fill(child: Particles(color: Colors.white)),
-      if (kind == 'x2') const Positioned.fill(child: Particles(color: Color(0xFFFF8A1F), up: true)),
-      Positioned.fill(
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(20),
-          child: SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  _FlipIn(
-                    key: ValueKey(card.id),
-                    width: cw,
-                    child: CardView(card, width: cw, duplicate: isDup),
-                  ),
-                  if (second != null) ...[
-                    const SizedBox(width: 16),
-                    _FlipIn(
-                      key: ValueKey(second.id),
-                      width: cw * 0.78,
-                      child: CardView(second, width: cw * 0.78),
-                    ),
-                  ],
-                ]),
-                const SizedBox(height: 20),
-                Text(title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: kind == 'bust' ? Colors.white : C.saffron,
-                        fontSize: isDup || kind == 'x2' ? 42 : 34,
-                        fontWeight: FontWeight.w900,
-                        height: 1.1)),
-                const SizedBox(height: 8),
-                Text(line,
-                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
-                if (d != null && _kindHelp[d.kind] != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(_kindHelp[d.kind]!,
-                        textAlign: TextAlign.center, style: const TextStyle(color: C.inkSoft, fontSize: 14)),
-                  ),
-                if (d != null && mine) ...[
-                  const SizedBox(height: 16),
-                  for (final k in d.candidates)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: playerColor(k),
-                          foregroundColor: C.stockInk,
-                          minimumSize: const Size(double.infinity, 56),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        ),
-                        onPressed: () => ctl.act(d.player, 'target', target: k),
-                        child: Row(children: [
-                          Expanded(
-                            child: Text(
-                              s.players[k].name + (k == d.player ? ' (you)' : ''),
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          Text('${valueOf(s, k)} now · ${s.players[k].total} total',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                        ]),
-                      ),
-                    ),
-                ],
-              ]),
-            ),
-          ),
-        ),
-      ),
-    ]);
   }
 
   static const _emotes = ['😂', '😱', '🔥', '😈', '👏', '😭'];
@@ -485,18 +355,26 @@ class _GameScreenState extends State<GameScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
       child: Row(children: [
-        const Text('1More', style: TextStyle(color: C.saffron, fontSize: 20, fontWeight: FontWeight.w700)),
-        const SizedBox(width: 12),
-        stat(s.maxRounds > 0 ? '${s.round}/${s.maxRounds}' : '${s.round}', 'Round'),
-        if (s.maxRounds == 0) ...[
-          const SizedBox(width: 12),
-          stat('${s.target}', 'Target'),
-        ],
-        if (ctl.roomCode != null) ...[
-          const SizedBox(width: 12),
-          stat(ctl.roomCode!, 'Room'),
-        ],
-        const Spacer(),
+        // Shrinks to fit: with a room code this is wider than a phone.
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(children: [
+              const Text('1More', style: TextStyle(color: C.saffron, fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 12),
+              stat(s.maxRounds > 0 ? '${s.round}/${s.maxRounds}' : '${s.round}', 'Round'),
+              if (s.maxRounds == 0) ...[
+                const SizedBox(width: 12),
+                stat('${s.target}', 'Target'),
+              ],
+              if (ctl.roomCode != null) ...[
+                const SizedBox(width: 12),
+                stat(ctl.roomCode!, 'Room'),
+              ],
+            ]),
+          ),
+        ),
         if (ctl.connectionNote != null)
           Flexible(
             child: Text(ctl.connectionNote!,
@@ -674,6 +552,8 @@ class _GameScreenState extends State<GameScreen> {
           ),
         if (float != null)
           Positioned(
+            // Keyed, or a Bust stamp coming or going would replay the number.
+            key: const ValueKey('float'),
             left: 0,
             right: 0,
             top: box.height * 0.3,
@@ -751,12 +631,16 @@ class _GameScreenState extends State<GameScreen> {
   // ---------------- bottom: actions or results ----------------
 
   Widget _bottom(GameState s) {
-    final secs = ctl.secondsLeft;
     Widget content;
     if (s.phase == 'roundEnd' || s.phase == 'gameOver') {
       content = _results(s);
     } else {
-      content = _actions(s);
+      // One height for the whole round, whoever's turn it is, so the table
+      // above never changes size and the seats stay where they are.
+      content = ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 96),
+        child: Align(heightFactor: 1, child: _actions(s)),
+      );
     }
     return Container(
       width: double.infinity,
@@ -765,19 +649,21 @@ class _GameScreenState extends State<GameScreen> {
         border: Border(top: BorderSide(color: C.line)),
       ),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (secs != null && s.pending != null && (s.phase == 'deal' || s.phase == 'play'))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(children: [
-              Icon(Icons.timer_outlined, size: 16, color: secs <= 5 ? C.coral : C.inkSoft),
-              const SizedBox(width: 4),
-              Text('${secs}s',
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: figures, color: secs <= 5 ? C.coral : C.inkSoft)),
-            ]),
-          ),
-        content,
+      child: content,
+    );
+  }
+
+  /// Seconds left for the current decision, beside the status line.
+  Widget _clock() {
+    final secs = ctl.secondsLeft;
+    if (secs == null) return const SizedBox.shrink();
+    final col = secs <= 5 ? C.coral : C.inkSoft;
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.timer_outlined, size: 16, color: col),
+        const SizedBox(width: 4),
+        Text('${secs}s', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: figures, color: col)),
       ]),
     );
   }
@@ -815,7 +701,7 @@ class _GameScreenState extends State<GameScreen> {
     final back = _takenOverBar(s);
     if (back != null) return back;
     final d = s.pending;
-    if (d == null) return const SizedBox(height: 48);
+    if (d == null) return const SizedBox.shrink();
     final p = s.players[d.player];
     final mine = ctl.canControl(d.player);
     if (!mine) {
@@ -831,6 +717,7 @@ class _GameScreenState extends State<GameScreen> {
             p.type == 'remote' &&
             DateTime.now().difference(_waitSince).inSeconds >= 45)
           TextButton(onPressed: () => _confirmTakeOver(d.player), child: Text('${p.name} not responding?')),
+        _clock(),
       ]);
     }
     final name = TextSpan(text: p.name, style: const TextStyle(color: C.saffron, fontWeight: FontWeight.w600));
@@ -838,20 +725,28 @@ class _GameScreenState extends State<GameScreen> {
       case DType.draw:
         return Row(children: [
           Expanded(child: Text.rich(TextSpan(children: [name, const TextSpan(text: ', your first card is mandatory.')]))),
+          _clock(),
+          const SizedBox(width: 16),
           HitButton(onPressed: () => ctl.act(d.player, 'draw')),
         ]);
       case DType.turn:
         final h = p.hand;
         final risk = h.sc > 0
-            ? 'You hold a Second Chance, so a duplicate won\'t bust you.'
-            : 'Chance of a duplicate on your next draw: about ${(dupChance(s, d.player) * 100).round()}%';
-        final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text.rich(TextSpan(children: [
-            name,
-            TextSpan(text: ', you have ${scoreOf(h).value} this round. Hit or stay?'),
-          ])),
-          const SizedBox(height: 4),
-          Text(risk, style: const TextStyle(color: C.inkSoft, fontSize: 13)),
+            ? 'a Second Chance protects you'
+            : '${(dupChance(s, d.player) * 100).round()}% chance of a duplicate';
+        final text = Row(children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text.rich(TextSpan(children: [
+                name,
+                TextSpan(text: ': ${scoreOf(h).value} this round'),
+                TextSpan(text: ' · $risk', style: const TextStyle(color: C.inkSoft)),
+              ])),
+            ),
+          ),
+          _clock(),
         ]);
         final stay = FilledButton(
           style: FilledButton.styleFrom(
@@ -874,7 +769,11 @@ class _GameScreenState extends State<GameScreen> {
               : Row(children: [Expanded(child: text), const SizedBox(width: 16), stay, const SizedBox(width: 40), hit]),
         );
       case DType.target:
-        return Text.rich(TextSpan(children: [name, TextSpan(text: ', pick a player for your ${d.card?.label ?? 'card'}.')]));
+        return Row(children: [
+          Expanded(
+              child: Text.rich(TextSpan(children: [name, TextSpan(text: ', pick a player for your ${d.card?.label ?? 'card'}.')]))),
+          _clock(),
+        ]);
     }
   }
 
